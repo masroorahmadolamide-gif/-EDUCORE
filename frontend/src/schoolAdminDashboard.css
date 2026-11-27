@@ -1,0 +1,781 @@
+
+* {
+  box-sizing: border-box;
+}
+
+.admin-dashboard {
+  min-height: 100vh;
+  display: flex;
+  background: #f5f9fc;
+  color: #263449;
+  font-family: Arial, sans-serif;
+}
+
+/* SIDEBAR */
+
+.admin-sidebar {
+  width: 250px;
+  min-height: 100vh;
+  background: #ffffff;
+  border-right: 1px solid #e8eef4;
+  padding: 30px 20px;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.admin-logo {
+  font-size: 27px;
+  font-weight: 800;
+  color: #263449;
+  margin: 0 0 45px;
+}
+
+.admin-logo span {
+  color: #ff7900;
+}
+
+.admin-label {
+  color: #9aa8b8;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  margin-bottom: 18px;
+}
+
+.admin-sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-sidebar nav a,
+.admin-logout {
+  text-decoration: none;
+  color: #718096;
+  padding: 13px 15px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  transition: 0.2s;
+}
+
+.admin-sidebar nav a:hover,
+.admin-sidebar nav a.admin-active {
+  background: #fff2e6;
+  color: #f07800;
+}
+
+.admin-logout {
+  margin-top: auto;
+  background: #fff2e6;
+  color: #e66d00;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  font-weight: 700;
+}
+
+.admin-logout:hover {
+  background: #ffe4cc;
+}
+
+/* MAIN CONTENT */
+
+.admin-main {
+  flex: 1;
+  min-width: 0;
+  padding: 35px;
+}
+
+.admin-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.admin-overline {
+  color: #ff7900;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  margin: 0 0 8px;
+}
+
+.admin-topbar h1 {
+  font-size: 27px;
+  margin: 0 0 8px;
+  color: #263449;
+}
+
+.admin-topbar p:last-child {
+  color: #8997a8;
+  font-size: 14px;
+  margin: 0;
+}
+
+.admin-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #ff7900;
+  color: white;
+  font-size: 20px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+/* WELCOME BANNER */
+
+.admin-welcome {
+  background: linear-gradient(115deg, #fff0df, #eaf7ff);
+  border: 1px solid #f6e7d7;
+  border-radius: 18px;
+  padding: 35px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 35px;
+}
+
+.admin-welcome span {
+  color: #f07800;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.admin-welcome h2 {
+  color: #263449;
+  font-size: 27px;
+  margin: 12px 0;
+}
+
+.admin-welcome p {
+  color: #718096;
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.admin-welcome-icon {
+  width: 85px;
+  height: 85px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  background: white;
+  font-size: 42px;
+  flex-shrink: 0;
+}
+
+/* INVITATION SECTION */
+
+.admin-section-heading {
+  margin-bottom: 20px;
+}
+
+.admin-section-heading h2 {
+  font-size: 21px;
+  color: #263449;
+  margin: 0 0 7px;
+}
+
+.admin-section-heading p {
+  color: #8997a8;
+  font-size: 13px;
+  margin: 0;
+}
+
+.invitation-card {
+  background: white;
+  border: 1px solid #e8eef4;
+  border-radius: 16px;
+  padding: 28px;
+  max-width: 650px;
+  box-shadow: 0 5px 25px rgba(35, 55, 80, 0.04);
+}
+
+.invitation-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 28px;
+}
+
+.invitation-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #fff2e6;
+  color: #f07800;
+  font-size: 23px;
+}
+
+.invitation-card-heading h3 {
+  color: #263449;
+  font-size: 17px;
+  margin: 0 0 6px;
+}
+
+.invitation-card-heading p {
+  color: #8997a8;
+  font-size: 12px;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.invitation-card form {
+  display: flex;
+  flex-direction: column;
+}
+
+.invitation-card form label {
+  color: #526174;
+  font-size: 13px;
+  font-weight: 700;
+  margin: 15px 0 8px;
+}
+
+.invitation-card form input,
+.invitation-card form select {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid #dce5ee;
+  border-radius: 9px;
+  outline: none;
+  background: #fbfdff;
+  color: #263449;
+  font-size: 14px;
+}
+
+.invitation-card form input:focus,
+.invitation-card form select:focus {
+  border-color: #ff7900;
+  box-shadow: 0 0 0 3px rgba(255, 121, 0, 0.08);
+}
+
+.generate-button {
+  margin-top: 25px;
+  padding: 14px;
+  border: none;
+  border-radius: 9px;
+  background: #ff7900;
+  color: white;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.generate-button:hover {
+  background: #e66d00;
+}
+
+.generate-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* MESSAGES */
+
+.admin-message {
+  padding: 12px;
+  margin-top: 15px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.admin-error {
+  background: #fff0f0;
+  color: #c0392b;
+}
+
+.admin-success {
+  background: #edfff5;
+  color: #16834b;
+}
+
+/* GENERATED CODE */
+
+.generated-invitation {
+  margin-top: 25px;
+  padding: 20px;
+  border: 1px solid #cfe8f8;
+  background: #f3faff;
+  border-radius: 12px;
+}
+
+.generated-label {
+  color: #6c8296;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  margin: 0 0 12px;
+}
+
+.generated-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: white;
+  border: 1px dashed #a9cde4;
+  padding: 14px;
+  border-radius: 9px;
+}
+
+.generated-code strong {
+  color: #263449;
+  font-size: 20px;
+  letter-spacing: 2px;
+  overflow-wrap: anywhere;
+}
+
+.generated-code button {
+  border: none;
+  background: #ff7900;
+  color: white;
+  padding: 10px 15px;
+  border-radius: 7px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.invitation-details {
+  margin-top: 18px;
+}
+
+.invitation-details p {
+  font-size: 13px;
+  color: #64748b;
+  margin: 9px 0;
+}
+
+.invitation-warning {
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px solid #dcebf5;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #718096;
+}
+
+/* RESPONSIVE DESIGN */
+
+@media (max-width: 850px) {
+  .admin-sidebar {
+    width: 210px;
+  }
+
+  .admin-main {
+    padding: 25px;
+  }
+}
+
+@media (max-width: 650px) {
+  .admin-dashboard {
+    flex-direction: column;
+  }
+
+  .admin-sidebar {
+    width: 100%;
+    min-height: auto;
+    padding: 18px;
+  }
+
+  .admin-logo {
+    margin-bottom: 20px;
+  }
+
+  .admin-label {
+    display: none;
+  }
+
+  .admin-sidebar nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .admin-sidebar nav a {
+    padding: 10px;
+    font-size: 12px;
+  }
+
+  .admin-logout {
+    margin-top: 15px;
+    width: 100%;
+  }
+
+  .admin-main {
+    padding: 20px 15px;
+  }
+
+  .admin-topbar h1 {
+    font-size: 21px;
+  }
+
+  .admin-welcome {
+    padding: 23px;
+  }
+
+  .admin-welcome h2 {
+    font-size: 21px;
+  }
+
+  .admin-welcome-icon {
+    width: 60px;
+    height: 60px;
+    font-size: 30px;
+  }
+
+  .invitation-card {
+    padding: 20px;
+  }
+
+  .generated-code strong {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 380px) {
+  .admin-welcome-icon {
+    display: none;
+  }
+
+  .admin-sidebar nav a {
+    font-size: 11px;
+  }
+}
+
+/* School administration workspace */
+.admin-dashboard {
+  background:
+    radial-gradient(ellipse at 94% 4%, rgba(218, 241, 252, 0.42), transparent 30%),
+    #f5f8fc;
+  animation: workspace-enter 460ms ease-out both;
+}
+
+.admin-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: rgba(255, 255, 255, 0.96);
+  border-right-color: #e8edf4;
+  box-shadow: 8px 0 28px rgba(24, 45, 70, 0.025);
+  transition: width 220ms ease, padding 220ms ease;
+}
+
+.admin-logo {
+  letter-spacing: -0.7px;
+}
+
+.admin-sidebar nav {
+  gap: 5px;
+}
+
+.admin-sidebar .sidebar-toggle {
+  width: 100%;
+}
+
+.admin-sidebar nav a,
+.admin-logout {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-sidebar .nav-icon {
+  display: inline-grid;
+  width: 21px;
+  flex: 0 0 21px;
+  place-items: center;
+  font-size: 16px;
+}
+
+.admin-sidebar-collapsed .admin-sidebar {
+  width: 82px;
+  padding-right: 12px;
+  padding-left: 12px;
+}
+
+.admin-sidebar-collapsed .admin-logo {
+  overflow: hidden;
+  text-align: center;
+  font-size: 0;
+}
+
+.admin-sidebar-collapsed .admin-logo::first-letter {
+  font-size: 18px;
+}
+
+.admin-sidebar-collapsed .admin-logo span,
+.admin-sidebar-collapsed .admin-label,
+.admin-sidebar-collapsed .admin-sidebar .nav-label,
+.admin-sidebar-collapsed .admin-sidebar .sidebar-toggle-label {
+  display: none;
+}
+
+.admin-sidebar-collapsed .admin-sidebar .sidebar-toggle {
+  justify-content: center;
+  padding-right: 5px;
+  padding-left: 5px;
+}
+
+.admin-sidebar-collapsed .admin-sidebar nav a,
+.admin-sidebar-collapsed .admin-logout {
+  justify-content: center;
+  padding-right: 7px;
+  padding-left: 7px;
+}
+
+.admin-sidebar-collapsed .admin-sidebar .nav-icon {
+  flex-basis: auto;
+  width: 24px;
+  font-size: 18px;
+}
+
+.admin-sidebar nav a,
+.admin-logout {
+  position: relative;
+  transition: transform 170ms ease, color 170ms ease, background 170ms ease;
+}
+
+.admin-sidebar nav a:hover,
+.admin-sidebar nav a.admin-active {
+  background: #fff4e9;
+  color: #d96c09;
+}
+
+.admin-sidebar nav a:hover {
+  transform: translateX(2px);
+}
+
+.admin-sidebar nav a.admin-active::before {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: #ed790e;
+  content: "";
+}
+
+.admin-logout {
+  border-radius: 9px;
+}
+
+.admin-logout:hover {
+  transform: translateY(-1px);
+}
+
+.admin-main {
+  width: min(100% - 48px, 1440px);
+  margin: 0 auto;
+  padding: 34px clamp(22px, 3vw, 46px);
+}
+
+.admin-topbar {
+  padding: 4px 0 24px;
+  border-bottom: 1px solid #e8edf4;
+  animation: section-enter 430ms ease-out both;
+}
+
+.admin-overline {
+  letter-spacing: 1.2px;
+}
+
+.admin-topbar h1 {
+  color: #1f3146;
+  letter-spacing: -0.75px;
+}
+
+.admin-avatar {
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 1px #e6edf4, 0 4px 12px rgba(35, 57, 78, 0.08);
+}
+
+.admin-welcome {
+  position: relative;
+  overflow: hidden;
+  min-height: 184px;
+  padding: clamp(24px, 4vw, 38px);
+  border-color: #eee8e0;
+  border-radius: 16px;
+  background: linear-gradient(110deg, #fff 0%, #fff9f3 60%, #f1f9fc 100%);
+  box-shadow: 0 10px 28px rgba(30, 50, 70, 0.045);
+  animation: section-enter 480ms 50ms ease-out both;
+}
+
+.admin-welcome::after {
+  position: absolute;
+  right: 13%;
+  bottom: -74px;
+  width: 165px;
+  height: 165px;
+  border: 1px solid rgba(51, 151, 191, 0.12);
+  border-radius: 50%;
+  box-shadow: 0 0 0 19px rgba(51, 151, 191, 0.035);
+  content: "";
+}
+
+.admin-welcome h2 {
+  color: #1f3146;
+  letter-spacing: -0.6px;
+}
+
+.admin-welcome-icon {
+  z-index: 1;
+  border: 1px solid #e5eff4;
+  box-shadow: 0 7px 20px rgba(27, 86, 116, 0.07);
+  animation: icon-float 5s ease-in-out infinite;
+}
+
+.admin-content {
+  scroll-margin-top: 24px;
+  animation: section-enter 480ms 100ms ease-out both;
+}
+
+.admin-section-heading h2 {
+  color: #23364b;
+  letter-spacing: -0.5px;
+}
+
+.invitation-card {
+  border-color: #e8edf3;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(30, 50, 70, 0.045);
+  transition: box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.invitation-card:hover {
+  border-color: #dce7ef;
+  box-shadow: 0 12px 28px rgba(30, 50, 70, 0.07);
+}
+
+.invitation-icon {
+  border: 1px solid #f3e5d6;
+  border-radius: 13px;
+}
+
+.invitation-card form input,
+.invitation-card form select {
+  min-height: 45px;
+  border-color: #e2e8ef;
+  border-radius: 9px;
+  background: #fcfdff;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.invitation-card form input:hover,
+.invitation-card form select:hover {
+  border-color: #cbd9e5;
+}
+
+.invitation-card form input:focus,
+.invitation-card form select:focus {
+  border-color: #e88a31;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(240, 144, 58, 0.11);
+}
+
+.generate-button,
+.generated-code button {
+  border-radius: 8px;
+  background: #ed790e;
+  box-shadow: 0 5px 12px rgba(221, 105, 0, 0.14);
+  transition: transform 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.generate-button:hover:not(:disabled),
+.generated-code button:hover {
+  transform: translateY(-1px);
+  background: #db6c07;
+  box-shadow: 0 8px 16px rgba(221, 105, 0, 0.2);
+}
+
+.generated-invitation,
+.admin-message {
+  animation: section-enter 240ms ease-out both;
+}
+
+.admin-error {
+  border: 1px solid #f2d1d1;
+}
+
+.admin-success {
+  border: 1px solid #cdebd7;
+}
+
+#school-feed {
+  scroll-margin-top: 24px;
+}
+
+@media (max-width: 650px) {
+  .admin-sidebar {
+    position: sticky;
+    z-index: 10;
+    top: 0;
+    min-height: 0;
+    box-shadow: 0 5px 16px rgba(24, 45, 70, 0.055);
+  }
+
+  .admin-sidebar .sidebar-toggle {
+    display: none;
+  }
+
+  .admin-sidebar-collapsed .admin-sidebar {
+    width: 100%;
+    padding: 18px;
+  }
+
+  .admin-sidebar-collapsed .admin-logo {
+    text-align: left;
+    font-size: 27px;
+  }
+
+  .admin-sidebar-collapsed .admin-logo span,
+  .admin-sidebar-collapsed .admin-sidebar .nav-label {
+    display: inline;
+  }
+
+  .admin-sidebar nav a {
+    border-radius: 8px;
+  }
+
+  .admin-sidebar nav a .nav-icon {
+    width: auto;
+    flex-basis: auto;
+  }
+
+  .admin-sidebar nav a .nav-label {
+    display: inline;
+  }
+
+  .admin-sidebar nav a.admin-active::before {
+    top: auto;
+    right: 10px;
+    bottom: 2px;
+    left: 10px;
+    width: auto;
+    height: 2px;
+  }
+
+  .admin-main {
+    width: 100%;
+    padding: 20px 15px 28px;
+  }
+
+  .admin-topbar {
+    margin-bottom: 20px;
+  }
+}

@@ -1,0 +1,80 @@
+
+const crypto = require('crypto');
+const SchoolInvitation = require('../models/SchoolInvitation');
+const School = require('../models/School');
+
+const generateInvitation = async (req, res) => {
+  try {
+    const { allowedRole, maxUses, expiresInDays } = req.body;
+
+    if (!['student', 'teacher'].includes(allowedRole)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Choose student or teacher.'
+      });
+    }
+
+    const uses = Number(maxUses ?? 1);
+    const days = Number(expiresInDays ?? 7);
+
+    if (
+      !Number.isInteger(uses) || uses < 1 || uses > 500 ||
+      !Number.isInteger(days) || days < 1 || days > 90
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Uses must be 1–500 and expiry must be 1–90 days.'
+      });
+    }
+
+    const school = await School.findById(req.user.school);
+
+    if (!school || !school.isActive) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your school is unavailable.'
+      });
+    }
+
+    // Generate a random code and store only its hash.
+    const code = crypto.randomBytes(6).toString('hex').toUpperCase();
+    const codeHash = crypto
+      .createHash('sha256')
+      .update(code)
+      .digest('hex');
+
+    const expiresAt = new Date(
+      Date.now() + days * 24 * 60 * 60 * 1000
+    );
+
+    await SchoolInvitation.create({
+      school: school._id,
+      codeHash,
+      allowedRole,
+      maxUses: uses,
+      expiresAt,
+      createdBy: req.user._id
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Invitation code generated successfully.',
+      invitation: {
+        code,
+        allowedRole,
+        maxUses: uses,
+        expiresAt
+      }
+    });
+
+  } catch (error) {
+    console.error('Invitation generation error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to generate invitation.'
+    });
+  }
+};
+
+module.exports = { generateInvitation };

@@ -1,0 +1,217 @@
+
+.school-register-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 35px 20px;
+  background: linear-gradient(135deg, #f4faff, #fff7f0);
+  font-family: Arial, sans-serif;
+}
+
+.school-register-card {
+  width: 100%;
+  max-width: 550px;
+  background: #ffffff;
+  padding: 40px;
+  border-radius: 20px;
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.07);
+}
+
+.school-register-brand {
+  color: #ff7900;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  margin-bottom: 20px;
+}
+
+.school-register-card h1 {
+  color: #172033;
+  font-size: 29px;
+  margin-bottom: 10px;
+}
+
+.school-register-subtitle {
+  color: #718096;
+  margin-bottom: 30px;
+  line-height: 1.6;
+}
+
+.school-register-card h3 {
+  color: #263449;
+  font-size: 15px;
+  margin: 25px 0 15px;
+}
+
+.school-register-card input {
+  display: block;
+  width: 100%;
+  padding: 14px 15px;
+  margin-bottom: 14px;
+  border: 1px solid #e1e8f0;
+  border-radius: 9px;
+  outline: none;
+  font-size: 14px;
+  box-sizing: border-box;
+  transition: 0.2s;
+}
+
+.school-register-card input:focus {
+  border-color: #ff7900;
+  box-shadow: 0 0 0 3px rgba(255, 121, 0, 0.1);
+}
+
+.school-register-card form > button {
+  width: 100%;
+  padding: 15px;
+  border: none;
+  border-radius: 9px;
+  background: #ff7900;
+  color: white;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  margin-top: 10px;
+}
+
+.school-register-card form > button:hover {
+  background: #e96e00;
+}
+
+.school-register-card button:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.school-back-button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 12px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.school-register-error {
+  color: #dc2626;
+  background: #fef2f2;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin-top: 12px;
+}
+
+@media (max-width: 500px) {
+  .school-register-card {
+    padding: 25px 20px;
+  }
+
+  .school-register-card h1 {
+    font-size: 24px;
+  }
+}
+
+.school-register-page {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 12% 16%, rgba(216, 240, 250, 0.62), transparent 34%),
+    radial-gradient(ellipse at 88% 82%, rgba(255, 238, 219, 0.62), transparent 34%),
+    #f6f9fc;
+  animation: auth-page-enter 480ms ease-out both;
+}
+
+.school-register-card {
+  position: relative;
+  max-width: 580px;
+  padding: 36px;
+  border: 1px solid #e6ecf2;
+  border-radius: 18px;
+  box-shadow: 0 24px 70px rgba(35, 57, 78, 0.1), 0 3px 12px rgba(35, 57, 78, 0.035);
+  animation: auth-card-enter 520ms 60ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.school-register-brand {
+  margin-bottom: 12px;
+  color: #df700b;
+  font-size: 16px;
+  letter-spacing: 0.5px;
+}
+
+.school-register-card h1 {
+  color: #1f3146;
+  letter-spacing: -0.6px;
+}
+
+.school-register-card h3 {
+  padding-bottom: 9px;
+  border-bottom: 1px solid #edf1f5;
+  color: #43556a;
+}
+
+.school-register-card input {
+  min-height: 45px;
+  border-color: #e2e8ef;
+  border-radius: 9px;
+  background: #fcfdff;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.school-register-card input:hover {
+  border-color: #cbd9e5;
+}
+
+.school-register-card input:focus {
+  border-color: #e88a31;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(240, 144, 58, 0.13);
+}
+
+.school-register-password {
+  position: relative;
+}
+
+.school-register-password input {
+  padding-right: 66px;
+}
+
+.school-register-password .auth-password-toggle {
+  top: 22px;
+}
+
+.school-register-card form > button {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 9px;
+  background: #ed790e;
+  box-shadow: 0 6px 14px rgba(221, 105, 0, 0.17);
+  transition: transform 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.school-register-card form > button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: #db6c07;
+  box-shadow: 0 9px 18px rgba(221, 105, 0, 0.22);
+}
+
+.school-back-button {
+  border-radius: 8px;
+  transition: color 160ms ease, background 160ms ease;
+}
+
+.school-back-button:hover {
+  background: #f3f7fa;
+  color: #267fa8;
+}
+
+@media (max-width: 500px) {
+  .school-register-card {
+    padding: 27px 21px;
+  }
+}
