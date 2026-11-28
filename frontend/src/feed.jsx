@@ -1,7 +1,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import './Feed.css';
+import "./feed.css";
 
 const API_URL = 'http://localhost:5000/api/feed';
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
