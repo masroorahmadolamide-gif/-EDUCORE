@@ -7,6 +7,41 @@
   font: 500 15px/1.5 system-ui, sans-serif;
 }
 
+.app-session-error {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  color: #475569;
+  background: #f6f9fc;
+  font: 500 15px/1.5 system-ui, sans-serif;
+  text-align: center;
+}
+
+.app-session-error p {
+  max-width: 420px;
+  margin: 0 0 4px;
+}
+
+.app-session-error button {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 9px;
+  color: white;
+  background: #ef7c17;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.app-session-error button + button {
+  color: #475569;
+  background: transparent;
+}
+
 .role-unavailable {
   display: grid;
   min-height: 100vh;

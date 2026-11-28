@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import './SchoolRegister.css';
 
-function SchoolRegister({ onRegistered, onBack }) {
+function SchoolRegister({ onBack }) {
   const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState({
     schoolName: '',
@@ -17,6 +17,10 @@ function SchoolRegister({ onRegistered, onBack }) {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [registrationPending, setRegistrationPending] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState('');
 
   const handleChange = (e) => {
     setForm({
@@ -29,6 +33,8 @@ function SchoolRegister({ onRegistered, onBack }) {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setSuccess('');
+    setResendMessage('');
 
     try {
       const response = await fetch(
@@ -45,22 +51,52 @@ function SchoolRegister({ onRegistered, onBack }) {
       const data = await response.json();
 
       if (!response.ok) {
+        if (
+          response.status === 503 &&
+          data.message?.toLowerCase().includes('registration is pending')
+        ) {
+          setRegistrationPending(true);
+          setForm(previous => ({ ...previous, adminPassword: '' }));
+        }
         throw new Error(data.message || 'Registration failed.');
       }
 
-      const authenticatedUser = {
-        ...data.user,
-        schoolInfo: data.school || null
-      };
-
-      localStorage.setItem('educoreToken', data.token);
-      localStorage.setItem('educoreUser', JSON.stringify(authenticatedUser));
-
-      onRegistered(authenticatedUser);
+      setRegistrationPending(true);
+      setForm(previous => ({ ...previous, adminPassword: '' }));
+      setSuccess(data.message);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const resendVerification = async () => {
+    setResending(true);
+    setResendMessage('');
+
+    try {
+      const response = await fetch(
+        'http://localhost:5000/api/auth/resend-verification',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: form.adminEmail.trim().toLowerCase()
+          })
+        }
+      );
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Could not resend verification instructions.');
+      }
+
+      setResendMessage(data.message);
+    } catch (err) {
+      setResendMessage(err.message || 'Could not resend verification instructions.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -74,9 +110,23 @@ function SchoolRegister({ onRegistered, onBack }) {
 
         <h1>Register your school</h1>
         <p className="school-register-subtitle">
-          For first-time school registration only. Already registered schools can log in without creating another school.
+          For first-time school registration only. The administrator and school email addresses must be verified before the account can sign in.
         </p>
 
+        {registrationPending ? (
+          <div className="school-register-pending" role="status">
+            <p>{success || error}</p>
+            <p>Check the administrator and school email inboxes, including spam folders.</p>
+            {resendMessage && <p aria-live="polite">{resendMessage}</p>}
+            <button
+              type="button"
+              onClick={resendVerification}
+              disabled={resending}
+            >
+              {resending ? 'Sending...' : 'Resend verification email'}
+            </button>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit}>
           <h3>School information</h3>
 
@@ -150,10 +200,11 @@ function SchoolRegister({ onRegistered, onBack }) {
               aria-label="Administrator password"
               type={showPassword ? 'text' : 'password'}
               name="adminPassword"
-              placeholder="Create password (minimum 8 characters)"
+              placeholder="Create password (8+ characters, up to 72 bytes)"
               value={form.adminPassword}
               onChange={handleChange}
               minLength={8}
+              maxLength={72}
               autoComplete="new-password"
               required
             />
@@ -183,6 +234,7 @@ function SchoolRegister({ onRegistered, onBack }) {
             ) : 'Register School'}
           </button>
         </form>
+        )}
 
         <button
           type="button"

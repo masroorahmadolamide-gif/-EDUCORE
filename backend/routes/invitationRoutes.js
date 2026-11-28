@@ -10,9 +10,11 @@ const {
   protect,
   schoolAdminOnly
 } = require('../middleware/authMiddleware');
+const { invitationLimiter } = require('../middleware/rateLimiters');
 
 router.post(
   '/generate',
+  invitationLimiter,
   protect,
   schoolAdminOnly,
   generateInvitation

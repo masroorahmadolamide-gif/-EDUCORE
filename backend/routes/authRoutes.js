@@ -5,15 +5,34 @@ const router = express.Router();
 const {
   register,
   login,
-  currentUser
+  currentUser,
+  logout,
+  verifyEmail,
+  resendVerification
 } = require('../controllers/authController');
-const { protect } = require('../middleware/authMiddleware');
+const {
+  protect,
+  protectForLogout
+} = require('../middleware/authMiddleware');
+const {
+  loginLimiter,
+  registrationLimiter
+} = require('../middleware/rateLimiters');
+
+router.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 
 // Register
-router.post('/register', register);
+router.post('/register', registrationLimiter, register);
 
 // Login
-router.post('/login', login);
+router.post('/login', loginLimiter, login);
+
+router.post('/logout', protectForLogout, logout);
+router.post('/verify-email', registrationLimiter, verifyEmail);
+router.post('/resend-verification', registrationLimiter, resendVerification);
 
 // Restore and validate an existing session.
 router.get('/me', protect, currentUser);

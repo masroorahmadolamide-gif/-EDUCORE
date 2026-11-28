@@ -1,9 +1,17 @@
 
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const User = require('../models/user');
+const School = require('../models/School');
+const AuthSession = require('../models/AuthSession');
 
-const protect = async (req, res, next) => {
+const authenticateSession = async (
+  req,
+  res,
+  next,
+  { allowUnavailableAccount = false } = {}
+) => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -25,7 +33,9 @@ const protect = async (req, res, next) => {
   let decoded;
 
   try {
-    decoded = jwt.verify(token, process.env.JWT_SECRET);
+    decoded = jwt.verify(token, process.env.JWT_SECRET, {
+      algorithms: ['HS256']
+    });
   } catch (error) {
     if (
       ['JsonWebTokenError', 'TokenExpiredError', 'NotBeforeError']
@@ -47,7 +57,8 @@ const protect = async (req, res, next) => {
   if (
     !decoded ||
     typeof decoded !== 'object' ||
-    !mongoose.Types.ObjectId.isValid(decoded.id)
+    !mongoose.Types.ObjectId.isValid(decoded.id) ||
+    typeof decoded.jti !== 'string'
   ) {
     return res.status(401).json({
       success: false,
@@ -56,15 +67,41 @@ const protect = async (req, res, next) => {
   }
 
   let user;
+  let authSession;
 
   try {
-    user = await User.findById(decoded.id).select('-password');
+    const tokenIdHash = crypto
+      .createHash('sha256')
+      .update(decoded.jti)
+      .digest('hex');
+    [user, authSession] = await Promise.all([
+      User.findById(decoded.id).select('-password'),
+      AuthSession.findOne({
+        user: decoded.id,
+        tokenIdHash,
+        revokedAt: null,
+        expiresAt: { $gt: new Date() }
+      })
+    ]);
   } catch (error) {
     console.error('Authentication user lookup failed:', error.message);
     return res.status(500).json({
       success: false,
       message: 'Unable to verify your account right now.'
     });
+  }
+
+  if (!authSession) {
+    return res.status(401).json({
+      success: false,
+      message: 'This session is no longer active. Please sign in again.'
+    });
+  }
+
+  if (allowUnavailableAccount) {
+    req.user = user;
+    req.authSession = authSession;
+    return next();
   }
 
   if (!user || !user.isActive) {
@@ -74,9 +111,51 @@ const protect = async (req, res, next) => {
     });
   }
 
+  if (!user.isEmailVerified) {
+    return res.status(403).json({
+      success: false,
+      message: 'Verify your email address before using this account.'
+    });
+  }
+
+  if (user.school) {
+    let school;
+    try {
+      school = await School.findById(user.school)
+        .select('isActive isEmailVerified');
+    } catch (error) {
+      console.error('Authentication school lookup failed:', error.message);
+      return res.status(500).json({
+        success: false,
+        message: 'Unable to verify your school right now.'
+      });
+    }
+
+    if (!school || !school.isActive) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your school is unavailable. Contact your school administrator.'
+      });
+    }
+
+    if (user.role === 'school_admin' && !school.isEmailVerified) {
+      return res.status(403).json({
+        success: false,
+        message: 'Verify your school email address before signing in.'
+      });
+    }
+  }
+
   req.user = user;
+  req.authSession = authSession;
   return next();
 };
+
+const protect = (req, res, next) =>
+  authenticateSession(req, res, next);
+
+const protectForLogout = (req, res, next) =>
+  authenticateSession(req, res, next, { allowUnavailableAccount: true });
 
 const schoolAdminOnly = (req, res, next) => {
   if (req.user && req.user.role === 'school_admin' && req.user.school) {
@@ -107,4 +186,9 @@ const feedPublisherOnly = (req, res, next) => {
   });
 };
 
-module.exports = { protect, schoolAdminOnly, feedPublisherOnly };
+module.exports = {
+  protect,
+  protectForLogout,
+  schoolAdminOnly,
+  feedPublisherOnly
+};

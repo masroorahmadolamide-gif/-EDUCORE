@@ -1,8 +1,13 @@
 
+const crypto = require('crypto');
+const mongoose = require('mongoose');
 const School = require('../models/School');
 const User = require('../models/user');
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+const {
+  isEmailConfigured,
+  sendVerificationEmail
+} = require('../services/emailService');
 
 const registerSchool = async (req, res) => {
   try {
@@ -18,11 +23,17 @@ const registerSchool = async (req, res) => {
     } = req.body;
 
     if (
-      !schoolName ||
-      !schoolCode ||
-      !email ||
-      !adminName ||
-      !adminEmail ||
+      typeof schoolName !== 'string' ||
+      typeof schoolCode !== 'string' ||
+      typeof email !== 'string' ||
+      typeof adminName !== 'string' ||
+      typeof adminEmail !== 'string' ||
+      typeof adminPassword !== 'string' ||
+      !schoolName.trim() ||
+      !schoolCode.trim() ||
+      !email.trim() ||
+      !adminName.trim() ||
+      !adminEmail.trim() ||
       !adminPassword
     ) {
       return res.status(400).json({
@@ -31,16 +42,38 @@ const registerSchool = async (req, res) => {
       });
     }
 
-    if (adminPassword.length < 8) {
+    if (
+      adminPassword.length < 8 ||
+      Buffer.byteLength(adminPassword, 'utf8') > 72
+    ) {
       return res.status(400).json({
         success: false,
-        message: 'Admin password must be at least 8 characters.'
+        message: 'Admin password must be at least 8 characters and no more than 72 bytes.'
+      });
+    }
+
+    if (!isEmailConfigured()) {
+      return res.status(503).json({
+        success: false,
+        message: 'School registration is temporarily unavailable because email verification is not configured.'
       });
     }
 
     const normalizedCode = schoolCode.trim().toUpperCase();
     const normalizedAdminEmail = adminEmail.trim().toLowerCase();
     const normalizedSchoolEmail = email.trim().toLowerCase();
+    const makeVerification = () => {
+      const token = crypto.randomBytes(32).toString('hex');
+      return {
+        token,
+        hash: crypto.createHash('sha256').update(token).digest('hex'),
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000)
+      };
+    };
+    const adminVerification = makeVerification();
+    const schoolVerification = normalizedAdminEmail === normalizedSchoolEmail
+      ? adminVerification
+      : makeVerification();
 
     const existingSchool = await School.findOne({
       $or: [
@@ -67,50 +100,77 @@ const registerSchool = async (req, res) => {
       });
     }
 
-    const school = await School.create({
-      schoolName,
-      schoolCode: normalizedCode,
-      email: normalizedSchoolEmail,
-      phone,
-      address
-    });
-
     const hashedPassword = await bcrypt.hash(adminPassword, 12);
+    let school;
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const schools = await School.create(
+          [{
+            schoolName,
+            schoolCode: normalizedCode,
+            email: normalizedSchoolEmail,
+            phone,
+            address,
+            isEmailVerified: false,
+            emailVerificationTokenHash: schoolVerification.hash,
+            emailVerificationExpiresAt: schoolVerification.expiresAt
+          }],
+          { session }
+        );
+        school = schools[0];
 
-    const admin = await User.create({
-      fullName: adminName,
-      email: normalizedAdminEmail,
-      password: hashedPassword,
-      role: 'school_admin',
-      school: school._id
-    });
+        await User.create(
+          [{
+            fullName: adminName,
+            email: normalizedAdminEmail,
+            password: hashedPassword,
+            role: 'school_admin',
+            school: school._id,
+            isEmailVerified: false,
+            emailVerificationTokenHash: adminVerification.hash,
+            emailVerificationExpiresAt: adminVerification.expiresAt
+          }],
+          { session }
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
 
-    const token = jwt.sign(
-      {
-        id: admin._id,
-        role: admin.role,
-        school: school._id
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: '7d' }
-    );
-
-    return res.status(201).json({
-      success: true,
-      message: 'School registered successfully!',
-      token,
-      user: {
-        id: admin._id,
-        fullName: admin.fullName,
-        email: admin.email,
-        role: admin.role,
-        school: school._id
-      },
-      school: {
-        id: school._id,
-        schoolName: school.schoolName,
-        schoolCode: school.schoolCode
+    try {
+      const messages = [
+        sendVerificationEmail(normalizedAdminEmail, adminVerification.token, {
+          schoolName: school.schoolName,
+          adminEmail: normalizedAdminEmail
+        })
+      ];
+      if (normalizedAdminEmail !== normalizedSchoolEmail) {
+        messages.push(
+          sendVerificationEmail(normalizedSchoolEmail, schoolVerification.token, {
+            schoolName: school.schoolName,
+            adminEmail: normalizedAdminEmail
+          })
+        );
       }
+
+      const results = await Promise.allSettled(messages);
+      if (results.some(result => result.status === 'rejected')) {
+        throw new Error('One or more verification messages could not be sent.');
+      }
+    } catch (error) {
+      console.error('School verification email delivery failed:', error.message);
+      return res.status(503).json({
+        success: false,
+        message: 'The registration is pending. Could not send verification email; use resend verification or contact support.'
+      });
+    }
+
+    return res.status(202).json({
+      success: true,
+      message: normalizedAdminEmail === normalizedSchoolEmail
+        ? 'Registration started. Verify this email address to activate the school administrator account.'
+        : 'Registration started. Verify both the administrator and school email addresses to activate the account.'
     });
 
   } catch (error) {

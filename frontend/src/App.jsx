@@ -5,13 +5,21 @@ import SchoolRegister from './SchoolRegister';
 import SchoolAdminDashboard from './SchoolAdminDashboard';
 import TeacherDashboard from './TeacherDashboard';
 import StudentDashboard from './StudentDashboard';
+import EmailVerification from './EmailVerification';
 import './App.css';
+
+const AUTHORIZED_ROLES = new Set(['student', 'teacher', 'school_admin']);
 
 function App() {
   const [user, setUser] = useState(null);
   const [page, setPage] = useState('auth');
   const [isRestoringSession, setIsRestoringSession] = useState(true);
   const [sessionMessage, setSessionMessage] = useState('');
+  const [sessionRestoreError, setSessionRestoreError] = useState('');
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const [verificationToken, setVerificationToken] = useState(
+    () => new URLSearchParams(window.location.hash.slice(1)).get('verify-email')
+  );
 
   useEffect(() => {
     let active = true;
@@ -40,24 +48,36 @@ function App() {
             if (active) {
               setSessionMessage('Your session expired. Please log in again.');
             }
+          } else if (response.status === 403) {
+            localStorage.removeItem('educoreToken');
+            localStorage.removeItem('educoreUser');
+            if (active) {
+              setSessionMessage(data.message || 'This account is not authorized to access EDUCORE.');
+            }
           } else if (active) {
-            setSessionMessage(data.message || 'Could not restore your session. Please log in.');
+            setSessionRestoreError(data.message || 'Could not verify your saved session. Please try again.');
           }
           return;
         }
 
-        if (!data.user) {
-          throw new Error('The server returned an invalid session response.');
+        if (!data.user || !AUTHORIZED_ROLES.has(data.user.role)) {
+          localStorage.removeItem('educoreToken');
+          localStorage.removeItem('educoreUser');
+          if (active) {
+            setSessionMessage('This account role is not authorized to access EDUCORE.');
+          }
+          return;
         }
 
         localStorage.setItem('educoreUser', JSON.stringify(data.user));
         if (active) {
+          setSessionRestoreError('');
           setUser(data.user);
         }
       } catch (error) {
         console.error('Session restoration failed:', error);
         if (active) {
-          setSessionMessage('Could not verify your saved session. Please log in again.');
+          setSessionRestoreError('Could not verify your saved session. Check your connection and try again.');
         }
       } finally {
         if (active) {
@@ -71,11 +91,20 @@ function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [restoreAttempt]);
 
   const handleLogin = useCallback((authenticatedUser) => {
+    if (!AUTHORIZED_ROLES.has(authenticatedUser?.role)) {
+      localStorage.removeItem('educoreToken');
+      localStorage.removeItem('educoreUser');
+      setSessionMessage('This account role is not authorized to access EDUCORE.');
+      setPage('auth');
+      return;
+    }
+
     setUser(authenticatedUser);
     setSessionMessage('');
+    setSessionRestoreError('');
     setPage('auth');
   }, []);
 
@@ -84,16 +113,53 @@ function App() {
     localStorage.removeItem('educoreUser');
     setUser(null);
     setPage('auth');
+    setSessionRestoreError('');
     setSessionMessage(message);
   }, []);
 
-  const handleLogout = useCallback(() => {
-    clearSession();
+  const handleLogout = useCallback(async () => {
+    const token = localStorage.getItem('educoreToken');
+    let logoutMessage = '';
+
+    try {
+      const response = await fetch('http://localhost:5000/api/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      if (!response.ok && response.status !== 401) {
+        throw new Error('The server could not revoke this session.');
+      }
+    } catch (error) {
+      console.error('Server logout failed:', error);
+      logoutMessage = 'You signed out on this device, but the server could not revoke the session. It remains valid until it expires.';
+    }
+
+    clearSession(logoutMessage);
   }, [clearSession]);
 
   const handleSessionExpired = useCallback(() => {
     clearSession('Your session expired. Please log in again.');
   }, [clearSession]);
+
+  const handleVerificationComplete = useCallback((verified) => {
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}`
+    );
+    setVerificationToken(null);
+    clearSession(verified ? 'Email verified. You can now sign in.' : '');
+  }, [clearSession]);
+
+  if (verificationToken) {
+    return (
+      <EmailVerification
+        token={verificationToken}
+        onComplete={handleVerificationComplete}
+      />
+    );
+  }
 
   if (isRestoringSession) {
     return (
@@ -103,10 +169,30 @@ function App() {
     );
   }
 
+  if (!user && sessionRestoreError) {
+    return (
+      <main className="app-session-error" role="alert">
+        <p>{sessionRestoreError}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setSessionRestoreError('');
+            setIsRestoringSession(true);
+            setRestoreAttempt(attempt => attempt + 1);
+          }}
+        >
+          Retry session check
+        </button>
+        <button type="button" onClick={() => clearSession('Please sign in to continue.')}>
+          Sign in instead
+        </button>
+      </main>
+    );
+  }
+
   if (!user && page === 'school') {
     return (
       <SchoolRegister
-        onRegistered={handleLogin}
         onBack={() => setPage('auth')}
       />
     );

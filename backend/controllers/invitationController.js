@@ -37,7 +37,7 @@ const generateInvitation = async (req, res) => {
     }
 
     // Generate a random code and store only its hash.
-    const code = crypto.randomBytes(6).toString('hex').toUpperCase();
+    const code = crypto.randomBytes(32).toString('hex').toUpperCase();
     const codeHash = crypto
       .createHash('sha256')
       .update(code)

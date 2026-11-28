@@ -6,15 +6,15 @@ const userSchema = new mongoose.Schema(
     fullName: {
       type: String,
       required: true,
-      trim: true
+      trim: true,
+      maxlength: 100
     },
 
     email: {
       type: String,
-      required: true,
-      unique: true,
       lowercase: true,
-      trim: true
+      trim: true,
+      default: undefined
     },
 
     password: {
@@ -26,7 +26,8 @@ const userSchema = new mongoose.Schema(
     role: {
       type: String,
       enum: ['student', 'teacher', 'school_admin'],
-      default: 'student'
+      default: 'student',
+      required: true
     },
 
     school: {
@@ -35,11 +36,75 @@ const userSchema = new mongoose.Schema(
       default: null
     },
 
+    // Student account identification
+    studentId: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      unique: true,
+      sparse: true,
+      default: undefined
+    },
+
+    teacherId: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      unique: true,
+      sparse: true,
+      default: undefined
+    },
+
+    homeAddress: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: 300
+    },
+
     profileImage: {
       type: String,
       default: ''
     },
 
+    profileImageLocked: {
+      type: Boolean,
+      default: false
+    },
+
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null
+    },
+
+    mustChangePassword: {
+      type: Boolean,
+      default: false
+    },
+
+    lastLoginAt: {
+      type: Date,
+      default: null
+    },
+
+    // Account verification
+    isEmailVerified: {
+      type: Boolean,
+      default: false
+    },
+
+    emailVerificationTokenHash: {
+      type: String,
+      default: null
+    },
+
+    emailVerificationExpiresAt: {
+      type: Date,
+      default: null
+    },
+
+    // Account status
     isActive: {
       type: Boolean,
       default: true
@@ -51,6 +116,12 @@ const userSchema = new mongoose.Schema(
     }
   },
   { timestamps: true }
+);
+
+// Optional email, unique when supplied.
+userSchema.index(
+  { email: 1 },
+  { unique: true, sparse: true }
 );
 
 module.exports = mongoose.model('User', userSchema);

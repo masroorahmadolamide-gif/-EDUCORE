@@ -103,6 +103,26 @@
   margin-top: 12px;
 }
 
+.school-register-pending {
+  color: #475569;
+  line-height: 1.6;
+}
+
+.school-register-pending button {
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: 9px;
+  background: #ff7900;
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.school-register-pending button:hover:not(:disabled) {
+  background: #e96e00;
+}
+
 @media (max-width: 500px) {
   .school-register-card {
     padding: 25px 20px;
