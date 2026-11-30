@@ -23,7 +23,12 @@ function LearningDashboardLayout({
     <div className={`learning-dashboard${sidebarCollapsed ? ' learning-sidebar-collapsed' : ''}`}>
       <aside className="learning-sidebar">
         <a className="learning-brand" href="#overview" aria-label="EDUCORE dashboard">
-          <span className="learning-brand-mark" aria-hidden="true">E</span>
+          <img
+            className="learning-brand-mark"
+            src="/educore-logo-mark.png"
+            alt=""
+            aria-hidden="true"
+          />
           <span>EDU<span>CORE</span></span>
         </a>
 

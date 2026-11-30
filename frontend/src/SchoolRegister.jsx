@@ -190,8 +190,11 @@ function SchoolRegister({ onBack }) {
         <div className="school-register-glow school-register-glow-two" />
 
         <section className="school-register-card school-register-pending-card">
-          <div className="school-register-logo">E</div>
-          <div className="school-register-brand">EDUCORE</div>
+          <img
+            className="school-register-logo"
+            src="/educore-logo.jpg"
+            alt="EduCore School Management System"
+          />
 
           <div className="school-register-success-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none">
@@ -288,8 +291,11 @@ function SchoolRegister({ onBack }) {
 
       <section className="school-register-card">
         <header className="school-register-header">
-          <div className="school-register-logo">E</div>
-          <div className="school-register-brand">EDUCORE</div>
+          <img
+            className="school-register-logo"
+            src="/educore-logo.jpg"
+            alt="EduCore School Management System"
+          />
           <span className="school-register-eyebrow">
             SCHOOL PARTNER REGISTRATION
           </span>

@@ -53,6 +53,11 @@ function EmailVerification({ token, onComplete }) {
       className="app-session-error"
       role={status === 'error' ? 'alert' : 'status'}
     >
+      <img
+        className="app-session-logo"
+        src="/educore-logo-mark.png"
+        alt="EDUCORE"
+      />
       <p>{message}</p>
       {status !== 'checking' && (
         <button

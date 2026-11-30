@@ -169,6 +169,11 @@ function App() {
   if (isRestoringSession) {
     return (
       <main className="app-session-loading" role="status">
+        <img
+          className="app-session-logo app-session-logo-mark"
+          src="/educore-logo-mark.png"
+          alt=""
+        />
         Restoring your secure session...
       </main>
     );
@@ -177,6 +182,11 @@ function App() {
   if (!user && sessionRestoreError) {
     return (
       <main className="app-session-error" role="alert">
+        <img
+          className="app-session-logo app-session-logo-mark"
+          src="/educore-logo-mark.png"
+          alt=""
+        />
         <p>{sessionRestoreError}</p>
         <button
           type="button"
@@ -242,6 +252,11 @@ function App() {
   return (
     <main className="role-unavailable" role="alert">
       <div>
+        <img
+          className="app-session-logo app-session-logo-mark"
+          src="/educore-logo-mark.png"
+          alt=""
+        />
         <span aria-hidden="true">!</span>
         <h1>Dashboard unavailable</h1>
         <p>Your account role is not recognized. Please sign out and contact your school administrator.</p>

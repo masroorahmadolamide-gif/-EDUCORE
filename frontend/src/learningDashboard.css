@@ -46,15 +46,11 @@
 }
 
 .learning-brand-mark {
-  display: grid;
+  display: block;
   width: 36px;
   height: 36px;
-  place-items: center;
-  border-radius: 12px;
-  background: linear-gradient(145deg, #ff9a42, #ed7410);
-  box-shadow: 0 6px 14px rgba(239, 124, 23, .2);
-  color: white;
-  font-size: 20px;
+  border-radius: 8px;
+  object-fit: cover;
 }
 
 .learning-school-badge {

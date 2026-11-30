@@ -25,13 +25,25 @@
 }
 
 .admin-logo {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   font-size: 27px;
   font-weight: 800;
   color: #263449;
   margin: 0 0 45px;
 }
 
-.admin-logo span {
+.admin-logo-mark {
+  display: block;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.admin-logo-wordmark span {
   color: #ff7900;
 }
 
@@ -508,16 +520,10 @@
 }
 
 .admin-sidebar-collapsed .admin-logo {
-  overflow: hidden;
-  text-align: center;
-  font-size: 0;
+  justify-content: center;
 }
 
-.admin-sidebar-collapsed .admin-logo::first-letter {
-  font-size: 18px;
-}
-
-.admin-sidebar-collapsed .admin-logo span,
+.admin-sidebar-collapsed .admin-logo-wordmark,
 .admin-sidebar-collapsed .admin-label,
 .admin-sidebar-collapsed .admin-sidebar .nav-label,
 .admin-sidebar-collapsed .admin-sidebar .sidebar-toggle-label {
@@ -741,9 +747,10 @@
   .admin-sidebar-collapsed .admin-logo {
     text-align: left;
     font-size: 27px;
+    justify-content: flex-start;
   }
 
-  .admin-sidebar-collapsed .admin-logo span,
+  .admin-sidebar-collapsed .admin-logo-wordmark,
   .admin-sidebar-collapsed .admin-sidebar .nav-label {
     display: inline;
   }

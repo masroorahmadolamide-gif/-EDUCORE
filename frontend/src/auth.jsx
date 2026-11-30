@@ -170,13 +170,11 @@ function Auth({ onLogin, onSchoolRegister, sessionMessage = '' }) {
 
       <section className="auth-container">
         <header className="auth-brand">
-          <div className="auth-logo-mark">E</div>
-          <div className="auth-brand-copy">
-            <div className="auth-brand-name">
-              EDU<span>CORE</span>
-            </div>
-            <div className="auth-tagline">LEARN <i /> TEACH <i /> GROW</div>
-          </div>
+          <img
+            className="auth-brand-logo"
+            src="/educore-logo.jpg"
+            alt="EduCore School Management System"
+          />
         </header>
 
         <div className="auth-welcome">

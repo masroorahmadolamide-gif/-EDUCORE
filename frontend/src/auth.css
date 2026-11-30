@@ -62,54 +62,11 @@
   margin-bottom: 24px;
 }
 
-.auth-logo-mark {
-  width: 47px;
-  height: 47px;
-  display: grid;
-  place-items: center;
-  border-radius: 14px;
-  background: linear-gradient(145deg, #ffb16e, #ed812f);
-  box-shadow: 0 7px 18px rgba(237, 129, 47, .2);
-  color: #fff;
-  font-family: 'Manrope', sans-serif;
-  font-size: 29px;
-  font-weight: 800;
-}
-
-.auth-brand-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.auth-brand-name {
-  color: #273b50;
-  font-family: 'Manrope', sans-serif;
-  font-size: 27px;
-  font-weight: 800;
-  letter-spacing: -1.3px;
-  line-height: 1;
-}
-
-.auth-brand-name span {
-  color: #ed8839;
-}
-
-.auth-tagline {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #91a0ad;
-  font-size: 8px;
-  font-weight: 800;
-  letter-spacing: 2px;
-}
-
-.auth-tagline i {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #ed8839;
+.auth-brand-logo {
+  display: block;
+  width: min(100%, 174px);
+  height: auto;
+  object-fit: contain;
 }
 
 .auth-welcome {
@@ -542,14 +499,8 @@
     margin-bottom: 15px;
   }
 
-  .auth-logo-mark {
-    width: 40px;
-    height: 40px;
-    font-size: 25px;
-  }
-
-  .auth-brand-name {
-    font-size: 24px;
+  .auth-brand-logo {
+    width: 142px;
   }
 
   .auth-welcome {
@@ -629,6 +580,10 @@
 
   .auth-brand {
     margin-bottom: 10px;
+  }
+
+  .auth-brand-logo {
+    width: 112px;
   }
 
   .auth-welcome {

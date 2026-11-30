@@ -76,7 +76,13 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
 
       <aside className="admin-sidebar">
         <h2 className="admin-logo">
-          EDU<span>CORE</span>
+          <img
+            className="admin-logo-mark"
+            src="/educore-logo-mark.png"
+            alt=""
+            aria-hidden="true"
+          />
+          <span className="admin-logo-wordmark">EDU<span>CORE</span></span>
         </h2>
         <button
           className="sidebar-toggle"
