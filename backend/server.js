@@ -10,15 +10,33 @@ if (
 
 const app = require('./app');
 const connectDB = require('./config/db');
+const {
+  initializeEmailOutbox,
+  startEmailOutboxWorker
+} = require('./services/emailOutboxService');
+
+const safeErrorCode = error => (
+  typeof error?.code === 'string' &&
+  /^[a-z0-9_-]{1,40}$/i.test(error.code)
+    ? error.code
+    : 'STARTUP_FAILED'
+);
 
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   await connectDB();
+  await initializeEmailOutbox();
+  startEmailOutboxWorker();
 
   app.listen(PORT, () => {
     console.log(`EDUCORE server running on port ${PORT}`);
   });
 };
 
-startServer();
+startServer().catch(error => {
+  console.error('Backend startup failed.', {
+    errorCode: safeErrorCode(error)
+  });
+  process.exitCode = 1;
+});

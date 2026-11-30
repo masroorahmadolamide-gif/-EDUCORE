@@ -1,6 +1,6 @@
 
 import { useState, useRef } from 'react';
-import API_BASE_URL from './api';
+import API_BASE_URL, { fetchWithTimeout } from './api';
 import './SchoolRegister.css';
 
 function SchoolRegister({ onBack }) {
@@ -21,9 +21,12 @@ function SchoolRegister({ onBack }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [registrationPending, setRegistrationPending] = useState(false);
+  const [registrationNeedsConfirmation, setRegistrationNeedsConfirmation] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendMessage, setResendMessage] = useState('');
   const formRef = useRef(null);
+  const submissionInFlight = useRef(false);
+  const resendInFlight = useRef(false);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -51,6 +54,7 @@ function SchoolRegister({ onBack }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submissionInFlight.current) return;
 
     if (step === 1) {
       continueToAdministrator();
@@ -59,13 +63,15 @@ function SchoolRegister({ onBack }) {
 
     if (!formRef.current?.reportValidity()) return;
 
+    submissionInFlight.current = true;
     setLoading(true);
     setError('');
     setSuccess('');
     setResendMessage('');
+    let responseReceived = false;
 
     try {
-      const response = await fetch(`${API_BASE_URL}/schools/register`, {
+      const response = await fetchWithTimeout(`${API_BASE_URL}/schools/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -81,6 +87,7 @@ function SchoolRegister({ onBack }) {
           adminEmail: form.adminEmail.trim().toLowerCase()
         })
       });
+      responseReceived = true;
 
       const data = await response.json().catch(() => ({}));
 
@@ -90,6 +97,7 @@ function SchoolRegister({ onBack }) {
           data.message?.toLowerCase().includes('registration is pending')
         ) {
           setRegistrationPending(true);
+          setRegistrationNeedsConfirmation(false);
           setForm(previous => ({ ...previous, adminPassword: '' }));
         }
 
@@ -97,29 +105,52 @@ function SchoolRegister({ onBack }) {
       }
 
       setRegistrationPending(true);
+      setRegistrationNeedsConfirmation(false);
       setForm(previous => ({ ...previous, adminPassword: '' }));
       setSuccess(
         data.message ||
         'Your school registration has been submitted. Please verify your email address.'
       );
     } catch (err) {
-      setError(err.message || 'Something went wrong. Please try again.');
+      if (
+        !responseReceived &&
+        (err.name === 'TimeoutError' || err.name === 'TypeError')
+      ) {
+        setRegistrationPending(true);
+        setRegistrationNeedsConfirmation(true);
+        setForm(previous => ({ ...previous, adminPassword: '' }));
+        setSuccess(
+          'We could not confirm whether your registration was received. Do not register again; use resend verification below or sign in and request a resend.'
+        );
+        setError('');
+      } else {
+        setError(
+          err.name === 'TimeoutError'
+            ? 'Registration timed out before the server responded.'
+            : err.name === 'TypeError'
+              ? 'Could not reach EDUCORE. Check your connection and try again.'
+              : err.message || 'Something went wrong. Please try again.'
+        );
+      }
     } finally {
+      submissionInFlight.current = false;
       setLoading(false);
     }
   };
 
   const resendVerification = async () => {
+    if (resendInFlight.current) return;
     if (!form.adminEmail.trim()) {
       setResendMessage('Your administrator email address is missing.');
       return;
     }
 
+    resendInFlight.current = true;
     setResending(true);
     setResendMessage('');
 
     try {
-      const response = await fetch(`${API_BASE_URL}/auth/resend-verification`, {
+      const response = await fetchWithTimeout(`${API_BASE_URL}/auth/resend-verification`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -140,9 +171,14 @@ function SchoolRegister({ onBack }) {
       );
     } catch (err) {
       setResendMessage(
-        err.message || 'Could not resend verification instructions.'
+        err.name === 'TimeoutError'
+          ? 'The resend request timed out. Try again shortly.'
+          : err.name === 'TypeError'
+            ? 'Could not reach EDUCORE. Check your connection and try again.'
+            : err.message || 'Could not resend verification instructions.'
       );
     } finally {
+      resendInFlight.current = false;
       setResending(false);
     }
   };
@@ -169,8 +205,12 @@ function SchoolRegister({ onBack }) {
             </svg>
           </div>
 
-          <span className="school-register-eyebrow">REGISTRATION SUBMITTED</span>
-          <h1>Check your inbox</h1>
+          <span className="school-register-eyebrow">
+            {registrationNeedsConfirmation
+              ? 'REGISTRATION STATUS NOT CONFIRMED'
+              : 'REGISTRATION SUBMITTED'}
+          </span>
+          <h1>{registrationNeedsConfirmation ? 'Check registration status' : 'Check your inbox'}</h1>
           <p className="school-register-subtitle">
             {success || error || 'Your registration is awaiting email verification.'}
           </p>
@@ -186,8 +226,9 @@ function SchoolRegister({ onBack }) {
           </div>
 
           <p className="school-register-helper">
-            Check your inbox and spam folder for the verification email.
-            Your account cannot sign in until the required verification is complete.
+            {registrationNeedsConfirmation
+              ? 'Use resend verification to recover a pending registration. If no registration exists yet, the resend request will not create one.'
+              : 'Check your inbox and spam folder for the verification email. Your account cannot sign in until the required verification is complete.'}
           </p>
 
           <button
@@ -205,6 +246,22 @@ function SchoolRegister({ onBack }) {
               'Resend verification email'
             )}
           </button>
+
+          {registrationNeedsConfirmation && (
+            <button
+              type="button"
+              className="school-register-secondary"
+              onClick={() => {
+                setRegistrationPending(false);
+                setRegistrationNeedsConfirmation(false);
+                setSuccess('');
+                setError('If the first request completed, the server will recover the matching pending registration without creating duplicates.');
+                setStep(2);
+              }}
+            >
+              Return and safely retry registration
+            </button>
+          )}
 
           {resendMessage && (
             <p className="school-register-feedback" role="status">
@@ -381,7 +438,7 @@ function SchoolRegister({ onBack }) {
                   value={form.adminName}
                   onChange={handleChange}
                   autoComplete="name"
-                  maxLength={120}
+                  maxLength={100}
                   required
                 />
               </div>

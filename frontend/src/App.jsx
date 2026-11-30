@@ -7,7 +7,7 @@ import SchoolAdminDashboard from './SchoolAdminDashboard';
 import TeacherDashboard from './TeacherDashboard';
 import StudentDashboard from './StudentDashboard';
 import EmailVerification from './EmailVerification';
-import API_BASE_URL from './api';
+import API_BASE_URL, { fetchWithTimeout } from './api';
 import './App.css';
 
 const AUTHORIZED_ROLES = new Set(['student', 'teacher', 'school_admin']);
@@ -37,7 +37,7 @@ function App() {
       }
 
       try {
-        const response = await fetch(`${AUTH_API_URL}/me`, {
+        const response = await fetchWithTimeout(`${AUTH_API_URL}/me`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         const data = await response.json();
@@ -120,7 +120,7 @@ function App() {
 
     try {
       if (token) {
-        const response = await fetch(`${AUTH_API_URL}/logout`, {
+        const response = await fetchWithTimeout(`${AUTH_API_URL}/logout`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` }
         });
@@ -141,14 +141,20 @@ function App() {
     clearSession('Your session expired. Please log in again.');
   }, [clearSession]);
 
-  const handleVerificationComplete = useCallback((verified) => {
+  const handleVerificationComplete = useCallback((verified, registrationComplete) => {
     window.history.replaceState(
       null,
       '',
       `${window.location.pathname}${window.location.search}`
     );
     setVerificationToken(null);
-    clearSession(verified ? 'Email verified. You can now sign in.' : '');
+    clearSession(
+      verified
+        ? registrationComplete
+          ? 'Email verified. You can now sign in.'
+          : 'This email is verified. Complete the other required verification before signing in.'
+        : ''
+    );
   }, [clearSession]);
 
   if (verificationToken) {

@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
-import API_BASE_URL from './api';
+import API_BASE_URL, { fetchWithTimeout } from './api';
 
 const API_URL = `${API_BASE_URL}/auth/verify-email`;
 
 function EmailVerification({ token, onComplete }) {
   const [status, setStatus] = useState('checking');
   const [message, setMessage] = useState('Verifying your email address...');
+  const [registrationComplete, setRegistrationComplete] = useState(true);
 
   useEffect(() => {
     let active = true;
 
     const verify = async () => {
       try {
-        const response = await fetch(API_URL, {
+        const response = await fetchWithTimeout(API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token })
@@ -26,11 +27,16 @@ function EmailVerification({ token, onComplete }) {
         if (active) {
           setStatus('success');
           setMessage(data.message);
+          setRegistrationComplete(data.registrationComplete !== false);
         }
       } catch (error) {
         if (active) {
           setStatus('error');
-          setMessage(error.message || 'Could not verify this email address.');
+          setMessage(
+            error.name === 'TimeoutError'
+              ? 'Email verification timed out. Check your connection and try again.'
+              : error.message || 'Could not verify this email address.'
+          );
         }
       }
     };
@@ -51,7 +57,10 @@ function EmailVerification({ token, onComplete }) {
       {status !== 'checking' && (
         <button
           type="button"
-          onClick={() => onComplete(status === 'success')}
+          onClick={() => onComplete(
+            status === 'success',
+            registrationComplete
+          )}
         >
           {status === 'success' ? 'Continue to sign in' : 'Back to sign in'}
         </button>

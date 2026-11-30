@@ -3,14 +3,21 @@ const crypto = require('crypto');
 const SchoolInvitation = require('../models/SchoolInvitation');
 const School = require('../models/School');
 
+const safeErrorCode = error => (
+  typeof error?.code === 'string' &&
+  /^[a-z0-9_-]{1,40}$/i.test(error.code)
+    ? error.code
+    : 'INVITATION_GENERATION_FAILED'
+);
+
 const generateInvitation = async (req, res) => {
   try {
     const { allowedRole, maxUses, expiresInDays } = req.body;
 
-    if (!['student', 'teacher'].includes(allowedRole)) {
+    if (allowedRole !== 'teacher') {
       return res.status(400).json({
         success: false,
-        message: 'Choose student or teacher.'
+        message: 'School onboarding invitations are available for teachers only.'
       });
     }
 
@@ -68,7 +75,9 @@ const generateInvitation = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Invitation generation error:', error);
+    console.error('Invitation generation failed.', {
+      errorCode: safeErrorCode(error)
+    });
 
     return res.status(500).json({
       success: false,

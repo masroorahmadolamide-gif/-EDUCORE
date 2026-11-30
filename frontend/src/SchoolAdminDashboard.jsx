@@ -8,7 +8,6 @@ const API_URL = `${API_BASE_URL}/invitations`;
 
 function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [allowedRole, setAllowedRole] = useState('student');
   const [maxUses, setMaxUses] = useState(1);
   const [expiresInDays, setExpiresInDays] = useState(7);
   const [loading, setLoading] = useState(false);
@@ -34,7 +33,7 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
           Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({
-          allowedRole,
+          allowedRole: 'teacher',
           maxUses: Number(maxUses),
           expiresInDays: Number(expiresInDays)
         })
@@ -163,7 +162,7 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
             <div>
               <h2>Invitation Codes</h2>
               <p>
-                Generate secure codes for teachers and students.
+                Generate secure onboarding codes for teachers.
               </p>
             </div>
           </div>
@@ -184,15 +183,7 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
 
             <form onSubmit={generateCode}>
 
-              <label>Who are you inviting?</label>
-
-              <select
-                value={allowedRole}
-                onChange={(e) => setAllowedRole(e.target.value)}
-              >
-                <option value="student">Students</option>
-                <option value="teacher">Teachers</option>
-              </select>
+              <p>Account type: Teacher</p>
 
               <label>Maximum number of uses</label>
 

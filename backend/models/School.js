@@ -58,7 +58,21 @@ const schoolSchema = new mongoose.Schema(
     emailVerificationExpiresAt: {
       type: Date,
       default: null
-    }
+    },
+    emailVerificationTokens: [{
+      tokenHash: {
+        type: String,
+        required: true
+      },
+      expiresAt: {
+        type: Date,
+        required: true
+      },
+      usedAt: {
+        type: Date,
+        default: null
+      }
+    }]
   },
   { timestamps: true }
 );

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import API_BASE_URL from './api';
+import { useRef, useState } from 'react';
+import API_BASE_URL, { fetchWithTimeout } from './api';
 import './auth.css';
 
 const API_URL = `${API_BASE_URL}/auth`;
@@ -17,6 +17,8 @@ function Auth({ onLogin, onSchoolRegister, sessionMessage = '' }) {
   const [resending, setResending] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const loginInFlight = useRef(false);
+  const resendInFlight = useRef(false);
 
   const [form, setForm] = useState({
     schoolCode: '',
@@ -41,6 +43,8 @@ function Auth({ onLogin, onSchoolRegister, sessionMessage = '' }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loginInFlight.current) return;
+    loginInFlight.current = true;
     setLoading(true);
     setError('');
     setMessage('');
@@ -63,13 +67,14 @@ function Auth({ onLogin, onSchoolRegister, sessionMessage = '' }) {
       };
     } else {
       payload = {
+        loginType: 'school_admin',
         email: form.email.trim().toLowerCase(),
         password: form.password
       };
     }
 
     try {
-      const response = await fetch(`${API_URL}/login`, {
+      const response = await fetchWithTimeout(`${API_URL}/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -90,23 +95,32 @@ function Auth({ onLogin, onSchoolRegister, sessionMessage = '' }) {
 
       onLogin(data.user);
     } catch (err) {
-      setError(err.message || 'Something went wrong. Try again.');
+      setError(
+        err.name === 'TimeoutError'
+          ? 'Sign-in timed out. Check your connection and try again.'
+          : err.name === 'TypeError'
+            ? 'Could not reach EDUCORE. Check your connection and try again.'
+            : err.message || 'Something went wrong. Try again.'
+      );
     } finally {
+      loginInFlight.current = false;
       setLoading(false);
     }
   };
 
   const resendVerification = async () => {
+    if (resendInFlight.current) return;
     if (!form.email.trim()) {
       setMessage('Enter your administrator email first.');
       return;
     }
 
+    resendInFlight.current = true;
     setResending(true);
     setMessage('');
 
     try {
-      const response = await fetch(`${API_URL}/resend-verification`, {
+      const response = await fetchWithTimeout(`${API_URL}/resend-verification`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -122,8 +136,15 @@ function Auth({ onLogin, onSchoolRegister, sessionMessage = '' }) {
 
       setMessage(data.message || 'Verification request sent.');
     } catch (err) {
-      setMessage(err.message);
+      setMessage(
+        err.name === 'TimeoutError'
+          ? 'The resend request timed out. Try again shortly.'
+          : err.name === 'TypeError'
+            ? 'Could not reach EDUCORE. Check your connection and try again.'
+            : err.message
+      );
     } finally {
+      resendInFlight.current = false;
       setResending(false);
     }
   };

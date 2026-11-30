@@ -201,7 +201,7 @@ const setPostLike = async (req, res) => {
         isDeleted: false
       },
       update,
-      { new: true }
+      { returnDocument: 'after' }
     )
       .populate('author', 'fullName profileImage role')
       .populate('comments.author', 'fullName profileImage role');
@@ -272,7 +272,7 @@ const addComment = async (req, res) => {
           }
         }
       },
-      { new: true }
+      { returnDocument: 'after' }
     )
       .populate('author', 'fullName profileImage role')
       .populate('comments.author', 'fullName profileImage role');
@@ -337,7 +337,7 @@ const deleteComment = async (req, res) => {
         comments: { $elemMatch: commentFilter }
       },
       { $pull: { comments: commentFilter } },
-      { new: true }
+      { returnDocument: 'after' }
     )
       .populate('author', 'fullName profileImage role')
       .populate('comments.author', 'fullName profileImage role');

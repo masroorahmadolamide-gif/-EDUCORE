@@ -6,6 +6,13 @@ const User = require('../models/user');
 const School = require('../models/School');
 const AuthSession = require('../models/AuthSession');
 
+const safeErrorCode = (error, fallback) => (
+  typeof error?.code === 'string' &&
+  /^[a-z0-9_-]{1,40}$/i.test(error.code)
+    ? error.code
+    : fallback
+);
+
 const authenticateSession = async (
   req,
   res,
@@ -47,7 +54,9 @@ const authenticateSession = async (
       });
     }
 
-    console.error('Authentication token verification failed:', error.message);
+    console.error('Authentication token verification failed.', {
+      errorCode: safeErrorCode(error, 'TOKEN_VERIFICATION_FAILED')
+    });
     return res.status(500).json({
       success: false,
       message: 'Unable to verify your session right now.'
@@ -84,7 +93,9 @@ const authenticateSession = async (
       })
     ]);
   } catch (error) {
-    console.error('Authentication user lookup failed:', error.message);
+    console.error('Authentication user lookup failed.', {
+      errorCode: safeErrorCode(error, 'AUTH_USER_LOOKUP_FAILED')
+    });
     return res.status(500).json({
       success: false,
       message: 'Unable to verify your account right now.'
@@ -124,7 +135,9 @@ const authenticateSession = async (
       school = await School.findById(user.school)
         .select('isActive isEmailVerified');
     } catch (error) {
-      console.error('Authentication school lookup failed:', error.message);
+      console.error('Authentication school lookup failed.', {
+        errorCode: safeErrorCode(error, 'AUTH_SCHOOL_LOOKUP_FAILED')
+      });
       return res.status(500).json({
         success: false,
         message: 'Unable to verify your school right now.'
