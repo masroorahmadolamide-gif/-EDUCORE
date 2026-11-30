@@ -1,193 +1,311 @@
 
+
 .school-register-page {
   min-height: 100vh;
+  padding: 42px 20px 24px;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   align-items: center;
-  padding: 35px 20px;
-  background: linear-gradient(135deg, #f4faff, #fff7f0);
-  font-family: Arial, sans-serif;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 8% 12%, rgba(90, 190, 255, 0.13), transparent 35%),
+    radial-gradient(ellipse at 92% 85%, rgba(255, 145, 60, 0.12), transparent 34%),
+    #f7faff;
+  color: #172338;
+  font-family: inherit;
+}
+
+.school-register-glow {
+  position: absolute;
+  z-index: -1;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  filter: blur(75px);
+  pointer-events: none;
+}
+
+.school-register-glow-one {
+  top: -190px;
+  left: -130px;
+  background: rgba(81, 177, 255, 0.18);
+}
+
+.school-register-glow-two {
+  right: -170px;
+  bottom: -190px;
+  background: rgba(255, 145, 55, 0.15);
 }
 
 .school-register-card {
-  width: 100%;
-  max-width: 550px;
-  background: #ffffff;
-  padding: 40px;
-  border-radius: 20px;
-  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.07);
+  width: min(100%, 620px);
+  padding: 38px 42px 30px;
+  position: relative;
+  z-index: 1;
+  border: 1px solid rgba(219, 228, 239, 0.9);
+  border-radius: 25px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 24px 75px rgba(36, 65, 100, 0.09),
+    0 3px 12px rgba(36, 65, 100, 0.035);
+  animation: schoolRegisterEnter 0.55s ease both;
+}
+
+@keyframes schoolRegisterEnter {
+  from {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.school-register-header {
+  text-align: center;
+}
+
+.school-register-logo {
+  width: 47px;
+  height: 47px;
+  margin: 0 auto 9px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  color: white;
+  background: linear-gradient(145deg, #ff9b43, #f16c20);
+  box-shadow: 0 8px 20px rgba(242, 116, 36, 0.23);
+  font-size: 25px;
+  font-weight: 850;
 }
 
 .school-register-brand {
-  color: #ff7900;
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: 1px;
-  margin-bottom: 20px;
+  margin-bottom: 25px;
+  color: #192b43;
+  font-size: 15px;
+  font-weight: 850;
+  letter-spacing: 3px;
 }
 
-.school-register-card h1 {
-  color: #172033;
-  font-size: 29px;
-  margin-bottom: 10px;
+.school-register-eyebrow {
+  display: inline-block;
+  color: #ed7a2b;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 1.8px;
+}
+
+.school-register-header h1 {
+  max-width: 470px;
+  margin: 10px auto 9px;
+  color: #17283e;
+  font-size: clamp(27px, 5vw, 35px);
+  font-weight: 800;
+  letter-spacing: -1.3px;
+  line-height: 1.15;
+}
+
+.school-register-header h1 span {
+  color: #ed812f;
 }
 
 .school-register-subtitle {
-  color: #718096;
-  margin-bottom: 30px;
-  line-height: 1.6;
-}
-
-.school-register-card h3 {
-  color: #263449;
-  font-size: 15px;
-  margin: 25px 0 15px;
-}
-
-.school-register-card input {
-  display: block;
-  width: 100%;
-  padding: 14px 15px;
-  margin-bottom: 14px;
-  border: 1px solid #e1e8f0;
-  border-radius: 9px;
-  outline: none;
-  font-size: 14px;
-  box-sizing: border-box;
-  transition: 0.2s;
-}
-
-.school-register-card input:focus {
-  border-color: #ff7900;
-  box-shadow: 0 0 0 3px rgba(255, 121, 0, 0.1);
-}
-
-.school-register-card form > button {
-  width: 100%;
-  padding: 15px;
-  border: none;
-  border-radius: 9px;
-  background: #ff7900;
-  color: white;
-  font-weight: 700;
-  font-size: 15px;
-  cursor: pointer;
-  margin-top: 10px;
-}
-
-.school-register-card form > button:hover {
-  background: #e96e00;
-}
-
-.school-register-card button:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-.school-back-button {
-  width: 100%;
-  padding: 12px;
-  margin-top: 12px;
-  border: none;
-  background: transparent;
-  color: #64748b;
-  cursor: pointer;
-}
-
-.school-register-error {
-  color: #dc2626;
-  background: #fef2f2;
-  padding: 12px;
-  border-radius: 8px;
+  max-width: 440px;
+  margin: 0 auto;
+  color: #77869a;
   font-size: 13px;
-  margin-top: 12px;
+  line-height: 1.75;
 }
 
-.school-register-pending {
-  color: #475569;
-  line-height: 1.6;
+.school-register-progress {
+  margin: 30px 0 31px;
+  padding: 18px 19px;
+  border: 1px solid #e9eff6;
+  border-radius: 16px;
+  background: #fbfdff;
 }
 
-.school-register-pending button {
-  width: 100%;
-  padding: 14px;
-  border: none;
-  border-radius: 9px;
-  background: #ff7900;
-  color: white;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.school-register-pending button:hover:not(:disabled) {
-  background: #e96e00;
-}
-
-@media (max-width: 500px) {
-  .school-register-card {
-    padding: 25px 20px;
-  }
-
-  .school-register-card h1 {
-    font-size: 24px;
-  }
-}
-
-.school-register-page {
-  position: relative;
-  isolation: isolate;
+.school-register-progress-track {
+  height: 5px;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse at 12% 16%, rgba(216, 240, 250, 0.62), transparent 34%),
-    radial-gradient(ellipse at 88% 82%, rgba(255, 238, 219, 0.62), transparent 34%),
-    #f6f9fc;
-  animation: auth-page-enter 480ms ease-out both;
+  border-radius: 10px;
+  background: #e9eff6;
 }
 
-.school-register-card {
-  position: relative;
-  max-width: 580px;
-  padding: 36px;
-  border: 1px solid #e6ecf2;
-  border-radius: 18px;
-  box-shadow: 0 24px 70px rgba(35, 57, 78, 0.1), 0 3px 12px rgba(35, 57, 78, 0.035);
-  animation: auth-card-enter 520ms 60ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+.school-register-progress-fill {
+  width: 50%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f28b3b, #ffb15f);
+  transition: width 0.35s ease;
 }
 
-.school-register-brand {
-  margin-bottom: 12px;
-  color: #df700b;
-  font-size: 16px;
-  letter-spacing: 0.5px;
+.school-register-progress-fill.step-two {
+  width: 100%;
 }
 
-.school-register-card h1 {
-  color: #1f3146;
-  letter-spacing: -0.6px;
+.school-register-steps {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
 }
 
-.school-register-card h3 {
-  padding-bottom: 9px;
-  border-bottom: 1px solid #edf1f5;
-  color: #43556a;
+.school-register-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  opacity: 0.55;
 }
 
-.school-register-card input {
-  min-height: 45px;
-  border-color: #e2e8ef;
-  border-radius: 9px;
-  background: #fcfdff;
-  transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+.school-register-step.active,
+.school-register-step.complete {
+  opacity: 1;
 }
 
-.school-register-card input:hover {
-  border-color: #cbd9e5;
+.school-register-step-number {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #dfe7f0;
+  border-radius: 11px;
+  background: white;
+  color: #75859a;
+  font-size: 11px;
+  font-weight: 800;
 }
 
-.school-register-card input:focus {
-  border-color: #e88a31;
+.school-register-step.active .school-register-step-number,
+.school-register-step.complete .school-register-step-number {
+  border-color: #ffead8;
+  background: #fff3e9;
+  color: #e77b2b;
+}
+
+.school-register-step strong,
+.school-register-step small {
+  display: block;
+}
+
+.school-register-step strong {
+  color: #273950;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.school-register-step small {
+  margin-top: 3px;
+  color: #8a98a9;
+  font-size: 10px;
+}
+
+.school-register-form-section {
+  animation: schoolRegisterEnter 0.3s ease both;
+}
+
+.school-register-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 23px;
+}
+
+.school-register-section-icon {
+  width: 41px;
+  height: 41px;
+  flex: 0 0 41px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: #edf7ff;
+  color: #398dcc;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.school-register-section-heading h2 {
+  margin: 0;
+  color: #1d3047;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+}
+
+.school-register-section-heading p {
+  margin: 5px 0 0;
+  color: #8996a7;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.school-register-field {
+  min-width: 0;
+  margin-bottom: 17px;
+}
+
+.school-register-field label {
+  display: block;
+  margin-bottom: 8px;
+  color: #35475d;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.school-register-field label span {
+  color: #ed7c2d;
+}
+
+.school-register-field input {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid #dfe7f0;
+  border-radius: 11px;
+  outline: none;
+  background: #fbfdff;
+  color: #24374d;
+  font: inherit;
+  font-size: 13px;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+
+.school-register-field input::placeholder {
+  color: #a6b1bf;
+}
+
+.school-register-field input:hover {
+  border-color: #c7d6e5;
+}
+
+.school-register-field input:focus {
+  border-color: #69b5e8;
   background: #fff;
-  box-shadow: 0 0 0 3px rgba(240, 144, 58, 0.13);
+  box-shadow: 0 0 0 3px rgba(75, 164, 222, 0.12);
+}
+
+.school-register-field input:focus:invalid:not(:placeholder-shown) {
+  border-color: #e57b6f;
+}
+
+.school-register-field > small {
+  display: block;
+  margin-top: 7px;
+  color: #8a98a9;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.school-register-field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
 }
 
 .school-register-password {
@@ -195,43 +313,391 @@
 }
 
 .school-register-password input {
-  padding-right: 66px;
+  padding-right: 70px;
 }
 
-.school-register-password .auth-password-toggle {
-  top: 22px;
+.school-register-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  transform: translateY(-50%);
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: #edf6fd;
+  color: #388bc2;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 750;
 }
 
-.school-register-card form > button {
+.school-register-password-toggle:hover {
+  background: #e0f0fc;
+}
+
+.school-register-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 5px;
+  padding: 13px 14px;
+  border: 1px solid #e3f0fa;
+  border-radius: 11px;
+  background: #f4faff;
+}
+
+.school-register-info > span {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #dceffc;
+  color: #3689bf;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.school-register-info p {
+  margin: 0;
+  color: #6f8295;
+  font-size: 10px;
+  line-height: 1.65;
+}
+
+.school-register-account-summary,
+.school-register-email-panel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e5f0f8;
+  border-radius: 12px;
+  background: #f7fbff;
+}
+
+.school-register-summary-mark {
+  width: 29px;
+  height: 29px;
+  flex: 0 0 29px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #e5f5ed;
+  color: #289565;
+  font-weight: 850;
+}
+
+.school-register-account-summary strong,
+.school-register-email-panel strong {
+  display: block;
+  color: #35485e;
+  font-size: 11px;
+}
+
+.school-register-account-summary p,
+.school-register-email-panel p {
+  margin: 4px 0 0;
+  color: #8291a2;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.school-register-form-actions {
+  display: flex;
+  gap: 11px;
+  margin-top: 24px;
+}
+
+.school-register-primary,
+.school-register-secondary {
+  min-height: 49px;
   display: inline-flex;
-  min-height: 48px;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  border-radius: 9px;
-  background: #ed790e;
-  box-shadow: 0 6px 14px rgba(221, 105, 0, 0.17);
-  transition: transform 160ms ease, background 160ms ease, box-shadow 160ms ease;
+  padding: 0 19px;
+  border-radius: 11px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
 }
 
-.school-register-card form > button:hover:not(:disabled) {
+.school-register-primary {
+  flex: 1;
+  border: 1px solid #ed812f;
+  background: linear-gradient(110deg, #f18b3c, #f47729);
+  color: white;
+  box-shadow: 0 8px 17px rgba(238, 125, 46, 0.2);
+}
+
+.school-register-primary:hover:not(:disabled) {
   transform: translateY(-1px);
-  background: #db6c07;
-  box-shadow: 0 9px 18px rgba(221, 105, 0, 0.22);
+  box-shadow: 0 11px 22px rgba(238, 125, 46, 0.27);
 }
 
-.school-back-button {
-  border-radius: 8px;
-  transition: color 160ms ease, background 160ms ease;
+.school-register-secondary {
+  min-width: 105px;
+  border: 1px solid #dfe7ef;
+  background: #fff;
+  color: #53677d;
 }
 
-.school-back-button:hover {
-  background: #f3f7fa;
-  color: #267fa8;
+.school-register-secondary:hover:not(:disabled) {
+  background: #f5f9fd;
 }
 
-@media (max-width: 500px) {
+.school-register-primary:disabled,
+.school-register-secondary:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.school-register-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: schoolRegisterSpin 0.7s linear infinite;
+}
+
+@keyframes schoolRegisterSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.school-register-error {
+  margin-top: 17px;
+  padding: 12px 14px;
+  border: 1px solid #f4d1ce;
+  border-radius: 10px;
+  background: #fff6f5;
+  color: #b94b42;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.school-register-footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  margin-top: 25px;
+  color: #8492a3;
+  font-size: 11px;
+}
+
+.school-register-footer button,
+.school-register-text-button {
+  padding: 5px;
+  border: 0;
+  background: transparent;
+  color: #e77d30;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+}
+
+.school-register-footer button:hover,
+.school-register-text-button:hover {
+  text-decoration: underline;
+}
+
+.school-register-security {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  margin-top: 20px;
+  color: #9aa6b4;
+  font-size: 10px;
+}
+
+.school-register-security span {
+  color: #65a9d4;
+  font-size: 9px;
+}
+
+.school-register-page-footer {
+  margin-top: 22px;
+  color: #9aa6b4;
+  font-size: 10px;
+}
+
+.school-register-page-footer strong {
+  color: #64758a;
+  letter-spacing: 1px;
+}
+
+.school-register-page-footer span {
+  margin: 0 7px;
+}
+
+.school-register-pending-card {
+  max-width: 500px;
+  text-align: center;
+}
+
+.school-register-pending-card .school-register-subtitle {
+  margin-bottom: 23px;
+}
+
+.school-register-success-icon {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  margin: 27px auto 18px;
+  border-radius: 21px;
+  background: #e9f8f0;
+  color: #299b69;
+}
+
+.school-register-success-icon svg {
+  width: 31px;
+  height: 31px;
+}
+
+.school-register-pending-card h1 {
+  margin: 9px 0;
+  color: #1d3047;
+  font-size: 29px;
+  letter-spacing: -0.8px;
+}
+
+.school-register-email-panel {
+  text-align: left;
+}
+
+.school-register-email-icon {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #eaf5ff;
+  color: #398fc8;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.school-register-helper {
+  margin: 17px 0 21px;
+  color: #8291a2;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.school-register-feedback {
+  margin: 13px 0 0;
+  color: #54876e;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.school-register-text-button {
+  display: block;
+  margin: 16px auto 0;
+}
+
+@media (max-width: 600px) {
+  .school-register-page {
+    min-height: 100vh;
+    padding: 18px 12px;
+    justify-content: flex-start;
+  }
+
   .school-register-card {
-    padding: 27px 21px;
+    width: 100%;
+    padding: 27px 19px 23px;
+    border-radius: 20px;
+  }
+
+  .school-register-brand {
+    margin-bottom: 20px;
+  }
+
+  .school-register-header h1 {
+    font-size: 28px;
+  }
+
+  .school-register-subtitle {
+    font-size: 12px;
+  }
+
+  .school-register-progress {
+    margin: 23px 0;
+    padding: 15px 12px;
+  }
+
+  .school-register-steps {
+    gap: 7px;
+  }
+
+  .school-register-step {
+    gap: 7px;
+  }
+
+  .school-register-step-number {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+  }
+
+  .school-register-step strong {
+    font-size: 10px;
+  }
+
+  .school-register-step small {
+    font-size: 9px;
+  }
+
+  .school-register-field-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .school-register-field {
+    margin-bottom: 15px;
+  }
+
+  .school-register-field input {
+    height: 47px;
+  }
+
+  .school-register-form-actions {
+    margin-top: 20px;
+  }
+
+  .school-register-primary,
+  .school-register-secondary {
+    min-height: 47px;
+  }
+
+  .school-register-page-footer {
+    margin-top: 17px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .school-register-card,
+  .school-register-form-section {
+    animation: none;
+  }
+
+  .school-register-progress-fill,
+  .school-register-primary,
+  .school-register-secondary {
+    transition: none;
+  }
+
+  .school-register-spinner {
+    animation-duration: 1.5s;
   }
 }

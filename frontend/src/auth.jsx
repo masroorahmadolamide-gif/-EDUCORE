@@ -1,9 +1,8 @@
-
 import { useState } from 'react';
+import API_BASE_URL from './api';
 import './auth.css';
 
-const API_URL =
-  import.meta.env.VITE_API_URL || 'http://localhost:5000/api/auth';
+const API_URL = `${API_BASE_URL}/auth`;
 
 const accessTypes = [
   { id: 'student', label: 'Student' },

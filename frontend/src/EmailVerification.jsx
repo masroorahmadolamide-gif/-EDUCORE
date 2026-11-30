@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import API_BASE_URL from './api';
 
-const API_URL = 'http://localhost:5000/api/auth/verify-email';
+const API_URL = `${API_BASE_URL}/auth/verify-email`;
 
 function EmailVerification({ token, onComplete }) {
   const [status, setStatus] = useState('checking');

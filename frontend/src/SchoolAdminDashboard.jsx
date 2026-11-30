@@ -1,9 +1,10 @@
 
 import Feed from './feed.jsx';
 import { useState } from 'react';
+import API_BASE_URL from './api';
 import './schoolAdminDashboard.css';
 
-const API_URL = 'http://localhost:5000/api/invitations';
+const API_URL = `${API_BASE_URL}/invitations`;
 
 function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);

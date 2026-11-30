@@ -6,9 +6,10 @@ import {
   useRef,
   useState
 } from 'react';
-import './Feed.css';
+import API_BASE_URL from './api';
+import './feed.css';
 
-const API_URL = 'http://localhost:5000/api/feed';
+const API_URL = `${API_BASE_URL}/feed`;
 
 async function readApiResponse(response, fallbackMessage) {
   let data = {};

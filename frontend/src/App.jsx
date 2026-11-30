@@ -1,4 +1,5 @@
 
+
 import { useCallback, useEffect, useState } from 'react';
 import Auth from './auth.jsx';
 import SchoolRegister from './SchoolRegister';
@@ -6,9 +7,11 @@ import SchoolAdminDashboard from './SchoolAdminDashboard';
 import TeacherDashboard from './TeacherDashboard';
 import StudentDashboard from './StudentDashboard';
 import EmailVerification from './EmailVerification';
+import API_BASE_URL from './api';
 import './App.css';
 
 const AUTHORIZED_ROLES = new Set(['student', 'teacher', 'school_admin']);
+const AUTH_API_URL = `${API_BASE_URL}/auth`;
 
 function App() {
   const [user, setUser] = useState(null);
@@ -34,25 +37,21 @@ function App() {
       }
 
       try {
-        const response = await fetch('http://localhost:5000/api/auth/me', {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
+        const response = await fetch(`${AUTH_API_URL}/me`, {
+          headers: { Authorization: `Bearer ${token}` }
         });
         const data = await response.json();
 
         if (!response.ok) {
-          if (response.status === 401) {
+          if (response.status === 401 || response.status === 403) {
             localStorage.removeItem('educoreToken');
             localStorage.removeItem('educoreUser');
             if (active) {
-              setSessionMessage('Your session expired. Please log in again.');
-            }
-          } else if (response.status === 403) {
-            localStorage.removeItem('educoreToken');
-            localStorage.removeItem('educoreUser');
-            if (active) {
-              setSessionMessage(data.message || 'This account is not authorized to access EDUCORE.');
+              setSessionMessage(
+                response.status === 401
+                  ? 'Your session expired. Please log in again.'
+                  : data.message || 'This account is not authorized to access EDUCORE.'
+              );
             }
           } else if (active) {
             setSessionRestoreError(data.message || 'Could not verify your saved session. Please try again.');
@@ -80,9 +79,7 @@ function App() {
           setSessionRestoreError('Could not verify your saved session. Check your connection and try again.');
         }
       } finally {
-        if (active) {
-          setIsRestoringSession(false);
-        }
+        if (active) setIsRestoringSession(false);
       }
     };
 
@@ -122,13 +119,15 @@ function App() {
     let logoutMessage = '';
 
     try {
-      const response = await fetch('http://localhost:5000/api/auth/logout', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      if (token) {
+        const response = await fetch(`${AUTH_API_URL}/logout`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` }
+        });
 
-      if (!response.ok && response.status !== 401) {
-        throw new Error('The server could not revoke this session.');
+        if (!response.ok && response.status !== 401) {
+          throw new Error('The server could not revoke this session.');
+        }
       }
     } catch (error) {
       console.error('Server logout failed:', error);
@@ -191,11 +190,7 @@ function App() {
   }
 
   if (!user && page === 'school') {
-    return (
-      <SchoolRegister
-        onBack={() => setPage('auth')}
-      />
-    );
+    return <SchoolRegister onBack={() => setPage('auth')} />;
   }
 
   if (!user) {
