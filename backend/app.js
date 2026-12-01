@@ -7,6 +7,8 @@ const authRoutes = require('./routes/authRoutes');
 const schoolRoutes = require('./routes/schoolRoutes');
 const invitationRoutes = require('./routes/invitationRoutes');
 const feedRoutes = require('./routes/feedRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+const ownerRoutes = require('./routes/ownerRoutes');
 
 const app = express();
 
@@ -74,5 +76,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/schools', schoolRoutes);
 app.use('/api/invitations', invitationRoutes);
 app.use('/api/feed', feedRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/owner', ownerRoutes);
 
 module.exports = app;

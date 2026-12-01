@@ -31,7 +31,16 @@ const getSchoolInfo = (school) => ({
   schoolCode: school.schoolCode,
   email: school.email,
   phone: school.phone,
-  address: school.address
+  address: school.address,
+  applicationStatus: school.applicationStatus || 'Approved',
+  subscriptionStatus: school.subscriptionStatus === undefined
+    ? 'active'
+    : school.subscriptionStatus === 'active' &&
+      school.subscriptionExpiresAt &&
+      new Date(school.subscriptionExpiresAt) <= new Date()
+      ? 'expired'
+      : school.subscriptionStatus,
+  subscriptionExpiresAt: school.subscriptionExpiresAt || null
 });
 
 const getAuthUser = (user, schoolInfo = null) => ({
@@ -332,7 +341,7 @@ exports.login = async (req, res) => {
       school = await School.findOne({
         schoolCode: schoolCode.trim().toUpperCase(),
         isActive: true
-      }).select('schoolName schoolCode email phone address isActive isEmailVerified');
+      }).select('schoolName schoolCode email phone address isActive isEmailVerified applicationStatus subscriptionStatus subscriptionExpiresAt');
       if (!school) {
         return res.status(401).json({
           success: false,
@@ -365,7 +374,7 @@ exports.login = async (req, res) => {
         school = await School.findOne({
           schoolCode: schoolCode.trim().toUpperCase(),
           isActive: true
-        }).select('schoolName schoolCode email phone address isActive isEmailVerified');
+        }).select('schoolName schoolCode email phone address isActive isEmailVerified applicationStatus subscriptionStatus subscriptionExpiresAt');
         if (!school) {
           return res.status(401).json({
             success: false,
@@ -383,6 +392,45 @@ exports.login = async (req, res) => {
           email: normalizedEmail,
           role: 'school_admin'
         };
+      }
+    }
+
+    if (school && ['student', 'teacher'].includes(loginType)) {
+      const applicationStatus = school.applicationStatus || 'Approved';
+      if (applicationStatus !== 'Approved') {
+        return res.status(403).json({
+          success: false,
+          code: applicationStatus === 'Pending'
+            ? 'SCHOOL_PENDING'
+            : applicationStatus === 'Rejected'
+              ? 'SCHOOL_REJECTED'
+              : 'SCHOOL_SUSPENDED',
+          applicationStatus,
+          message: 'Your school is not currently approved for dashboard access.'
+        });
+      }
+      const now = new Date();
+      const subscriptionActive =
+        school.subscriptionStatus === undefined ||
+        (
+          school.subscriptionStatus === 'active' &&
+          (
+            !school.subscriptionExpiresAt ||
+            new Date(school.subscriptionExpiresAt) > now
+          )
+        );
+      if (!subscriptionActive) {
+        return res.status(403).json({
+          success: false,
+          code: school.subscriptionStatus === 'expired' ||
+            (school.subscriptionExpiresAt && new Date(school.subscriptionExpiresAt) <= now)
+            ? 'SUBSCRIPTION_EXPIRED'
+            : 'SUBSCRIPTION_INACTIVE',
+          applicationStatus,
+          subscriptionStatus: 'expired',
+          subscriptionExpiresAt: school.subscriptionExpiresAt || null,
+          message: 'Your school subscription is not active.'
+        });
       }
     }
 
@@ -420,7 +468,7 @@ exports.login = async (req, res) => {
 
     if (
       user.role !== loginType ||
-      (loginType !== 'school_admin' &&
+      (['student', 'teacher'].includes(loginType) &&
         (!school || String(user.school) !== String(school._id)))
     ) {
       return res.status(401).json({
@@ -441,7 +489,7 @@ exports.login = async (req, res) => {
         user.school && mongoose.Types.ObjectId.isValid(user.school);
       school = schoolIdIsValid
         ? await School.findById(user.school)
-          .select('schoolName schoolCode email phone address isActive isEmailVerified')
+          .select('schoolName schoolCode email phone address isActive isEmailVerified applicationStatus subscriptionStatus subscriptionExpiresAt')
         : null;
     }
 
@@ -452,17 +500,21 @@ exports.login = async (req, res) => {
       });
     }
 
-    if (user.school && (!school || !school.isActive)) {
+    if (loginType === 'school_admin' && school && school.applicationStatus === 'Rejected') {
       return res.status(403).json({
         success: false,
-        message: 'Your school is unavailable. Contact your school administrator.'
+        code: 'SCHOOL_REJECTED',
+        applicationStatus: 'Rejected',
+        message: 'Your school application was rejected.'
       });
     }
 
-    if (loginType === 'school_admin' && !school.isEmailVerified) {
+    if (loginType === 'school_admin' && school && school.applicationStatus === 'Suspended') {
       return res.status(403).json({
         success: false,
-        message: 'Verify your school email address before signing in.'
+        code: 'SCHOOL_SUSPENDED',
+        applicationStatus: 'Suspended',
+        message: 'Your school has been suspended.'
       });
     }
 
@@ -487,6 +539,8 @@ exports.login = async (req, res) => {
   }
 };
 
+exports.generateToken = generateToken;
+
 // Restore the current session from the authoritative MongoDB user record.
 exports.currentUser = async (req, res) => {
   try {
@@ -509,20 +563,13 @@ exports.currentUser = async (req, res) => {
     const schoolIdIsValid =
       user.school && mongoose.Types.ObjectId.isValid(user.school);
     const school = schoolIdIsValid
-      ? await School.findById(user.school).select('schoolName schoolCode email phone address isEmailVerified')
+      ? await School.findById(user.school).select('schoolName schoolCode email phone address isEmailVerified applicationStatus subscriptionStatus subscriptionExpiresAt')
       : null;
 
     if (user.role === 'school_admin' && !school) {
       return res.status(403).json({
         success: false,
         message: 'The school associated with this proprietor account could not be found. Contact support; your account has not been changed.'
-      });
-    }
-
-    if (user.role === 'school_admin' && !school.isEmailVerified) {
-      return res.status(403).json({
-        success: false,
-        message: 'Verify your school email address before signing in.'
       });
     }
 

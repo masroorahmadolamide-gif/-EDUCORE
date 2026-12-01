@@ -17,6 +17,12 @@ const loginLimiter = createLimiter(
   'Too many sign-in attempts. Please try again later.'
 );
 
+const ownerLoginLimiter = createLimiter(
+  15 * 60 * 1000,
+  5,
+  'Too many owner sign-in attempts. Please try again later.'
+);
+
 const registrationLimiter = createLimiter(
   60 * 60 * 1000,
   10,
@@ -37,6 +43,7 @@ const invitationLimiter = createLimiter(
 
 module.exports = {
   loginLimiter,
+  ownerLoginLimiter,
   registrationLimiter,
   schoolRegistrationLimiter,
   invitationLimiter

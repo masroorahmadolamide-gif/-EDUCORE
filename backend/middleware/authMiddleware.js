@@ -122,7 +122,7 @@ const authenticateSession = async (
     });
   }
 
-  if (!user.isEmailVerified) {
+  if (user.role !== 'super_admin' && !user.isEmailVerified) {
     return res.status(403).json({
       success: false,
       message: 'Verify your email address before using this account.'
@@ -133,7 +133,7 @@ const authenticateSession = async (
     let school;
     try {
       school = await School.findById(user.school)
-        .select('isActive isEmailVerified');
+        .select('isActive isEmailVerified applicationStatus subscriptionStatus subscriptionExpiresAt');
     } catch (error) {
       console.error('Authentication school lookup failed.', {
         errorCode: safeErrorCode(error, 'AUTH_SCHOOL_LOOKUP_FAILED')
@@ -144,17 +144,83 @@ const authenticateSession = async (
       });
     }
 
-    if (!school || !school.isActive) {
+    const applicationStatus = school?.applicationStatus || 'Approved';
+    const now = new Date();
+    const subscriptionStatus =
+      applicationStatus === 'Approved'
+        ? (
+          school?.subscriptionStatus === undefined
+            ? 'active'
+            : school?.subscriptionStatus === 'active'
+              ? (
+                school.subscriptionExpiresAt &&
+                new Date(school.subscriptionExpiresAt) <= now
+                  ? 'expired'
+                  : 'active'
+              )
+              : school?.subscriptionStatus || 'inactive'
+        )
+        : school?.subscriptionStatus || 'inactive';
+
+    if (applicationStatus === 'Pending') {
+      if (allowUnavailableAccount) {
+        req.user = user;
+        req.authSession = authSession;
+        req.schoolAccess = { applicationStatus, subscriptionStatus };
+        return next();
+      }
       return res.status(403).json({
         success: false,
-        message: 'Your school is unavailable. Contact your school administrator.'
+        code: 'SCHOOL_PENDING',
+        applicationStatus,
+        message: 'Your school application is awaiting review.'
       });
     }
 
-    if (user.role === 'school_admin' && !school.isEmailVerified) {
+    if (applicationStatus === 'Rejected' || applicationStatus === 'Suspended') {
       return res.status(403).json({
         success: false,
-        message: 'Verify your school email address before signing in.'
+        code: applicationStatus === 'Rejected' ? 'SCHOOL_REJECTED' : 'SCHOOL_SUSPENDED',
+        applicationStatus,
+        message: applicationStatus === 'Rejected'
+          ? 'Your school application was rejected.'
+          : 'Your school has been suspended.'
+      });
+    }
+
+    if (!school || !school.isActive) {
+      if (allowUnavailableAccount) {
+        req.user = user;
+        req.authSession = authSession;
+        req.schoolAccess = { applicationStatus, subscriptionStatus };
+        return next();
+      }
+      return res.status(403).json({
+        success: false,
+        code: 'SCHOOL_UNAVAILABLE',
+        applicationStatus,
+        message: 'Your school is unavailable. Contact EDUCORE support.'
+      });
+    }
+
+    if (subscriptionStatus !== 'active') {
+      if (allowUnavailableAccount) {
+        req.user = user;
+        req.authSession = authSession;
+        req.schoolAccess = { applicationStatus, subscriptionStatus };
+        return next();
+      }
+      return res.status(403).json({
+        success: false,
+        code: subscriptionStatus === 'expired'
+          ? 'SUBSCRIPTION_EXPIRED'
+          : 'SUBSCRIPTION_INACTIVE',
+        applicationStatus,
+        subscriptionStatus,
+        subscriptionExpiresAt: school.subscriptionExpiresAt,
+        message: subscriptionStatus === 'expired'
+          ? 'Your school subscription has expired.'
+          : 'Your school subscription is not active.'
       });
     }
   }
@@ -170,6 +236,9 @@ const protect = (req, res, next) =>
 const protectForLogout = (req, res, next) =>
   authenticateSession(req, res, next, { allowUnavailableAccount: true });
 
+const protectAllowSchoolUnavailable = (req, res, next) =>
+  authenticateSession(req, res, next, { allowUnavailableAccount: true });
+
 const schoolAdminOnly = (req, res, next) => {
   if (req.user && req.user.role === 'school_admin' && req.user.school) {
     return next();
@@ -178,6 +247,16 @@ const schoolAdminOnly = (req, res, next) => {
   return res.status(403).json({
     success: false,
     message: 'Only school administrators can perform this action.'
+  });
+};
+
+const superAdminOnly = (req, res, next) => {
+  if (req.user && req.user.role === 'super_admin') {
+    return next();
+  }
+  return res.status(403).json({
+    success: false,
+    message: 'Super Admin authorization required.'
   });
 };
 
@@ -202,6 +281,8 @@ const feedPublisherOnly = (req, res, next) => {
 module.exports = {
   protect,
   protectForLogout,
+  protectAllowSchoolUnavailable,
   schoolAdminOnly,
+  superAdminOnly,
   feedPublisherOnly
 };

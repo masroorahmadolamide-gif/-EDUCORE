@@ -47,6 +47,46 @@ const schoolSchema = new mongoose.Schema(
       type: Boolean,
       default: true
     },
+    applicationStatus: {
+      type: String,
+      enum: ['Pending', 'Under Review', 'Approved', 'Rejected', 'Suspended'],
+      default: 'Approved'
+    },
+    approvedAt: {
+      type: Date,
+      default: null
+    },
+    rejectedAt: {
+      type: Date,
+      default: null
+    },
+    suspendedAt: {
+      type: Date,
+      default: null
+    },
+    reviewedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null
+    },
+    reviewNote: {
+      type: String,
+      trim: true,
+      default: ''
+    },
+    subscriptionStatus: {
+      type: String,
+      enum: ['inactive', 'active', 'expired', 'cancelled'],
+      default: 'inactive'
+    },
+    subscriptionExpiresAt: {
+      type: Date,
+      default: null
+    },
+    subscriptionStartedAt: {
+      type: Date,
+      default: null
+    },
     isEmailVerified: {
       type: Boolean,
       default: true

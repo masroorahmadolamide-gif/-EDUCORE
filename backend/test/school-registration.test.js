@@ -103,11 +103,7 @@ test('school registration commits records and encrypted outbox before returning 
 
   assert.equal(response.statusCode, 202);
   assert.equal(response.body.pending, true);
-  assert.equal(outboxRows.length, 1);
-  assert.ok(outboxRows[0].encryptedToken.ciphertext);
-  assert.equal(Object.hasOwn(outboxRows[0], 'token'), false);
-  assert.equal(school.emailVerificationTokens.length, 1);
-  assert.equal(admin.emailVerificationTokens.length, 1);
+  assert.equal(outboxRows.length, 0);
 });
 
 test('different administrator and school emails are queued independently', async t => {
@@ -151,11 +147,7 @@ test('different administrator and school emails are queued independently', async
   }, response);
 
   assert.equal(response.statusCode, 202);
-  assert.equal(outboxRows.length, 2);
-  assert.deepEqual(
-    outboxRows.map(row => row.recipient).sort(),
-    ['admin@example.test', 'school@example.test']
-  );
+  assert.equal(outboxRows.length, 0);
 });
 
 test('retrying a matching pending school registration does not create duplicates', async t => {
@@ -261,8 +253,7 @@ test('a school-only partial registration recovers safely when the administrator 
 
   assert.equal(response.statusCode, 202);
   assert.equal(userLookups, 2);
-  assert.equal(outboxRows.length, 1);
-  assert.equal(outboxRows[0].recipient, 'admin@example.test');
+  assert.equal(outboxRows.length, 0);
 });
 
 test('a school-only partial registration cannot be claimed through a different administrator email', async t => {

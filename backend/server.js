@@ -14,6 +14,9 @@ const {
   initializeEmailOutbox,
   startEmailOutboxWorker
 } = require('./services/emailOutboxService');
+const User = require('./models/user');
+const School = require('./models/School');
+const bcrypt = require('bcryptjs');
 
 const safeErrorCode = error => (
   typeof error?.code === 'string' &&
@@ -26,6 +29,58 @@ const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   await connectDB();
+  await Promise.all([
+    School.updateMany(
+      { applicationStatus: { $exists: false }, isActive: true },
+      { $set: { applicationStatus: 'Approved' } }
+    ),
+    School.updateMany(
+      { applicationStatus: { $exists: false }, isActive: false },
+      { $set: { applicationStatus: 'Suspended' } }
+    ),
+    School.updateMany(
+      { subscriptionStatus: { $exists: false }, isActive: true },
+      { $set: { subscriptionStatus: 'active' } }
+    ),
+    School.updateMany(
+      { subscriptionStatus: { $exists: false }, isActive: false },
+      { $set: { subscriptionStatus: 'inactive' } }
+    )
+  ]);
+  const ownerEmail = process.env.SUPER_ADMIN_EMAIL;
+  const ownerPassword = process.env.SUPER_ADMIN_PASSWORD;
+  if (
+    process.env.NODE_ENV === 'production' &&
+    (!ownerEmail || !ownerPassword)
+  ) {
+    throw new Error('SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD must be configured in production.');
+  }
+  if (Boolean(ownerEmail) !== Boolean(ownerPassword)) {
+    throw new Error('SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD must be configured together.');
+  }
+  if (ownerEmail && ownerPassword) {
+    const email = ownerEmail.trim().toLowerCase();
+    const password = ownerPassword;
+    if (!email.includes('@') || password.length < 12 || Buffer.byteLength(password, 'utf8') > 72) {
+      throw new Error('SUPER_ADMIN_EMAIL and a 12-character SUPER_ADMIN_PASSWORD are required for owner bootstrap.');
+    }
+    const existingAccount = await User.findOne({ email });
+    if (existingAccount && existingAccount.role !== 'super_admin') {
+      throw new Error('SUPER_ADMIN_EMAIL is already assigned to a non-owner account.');
+    }
+    let owner = existingAccount;
+    if (!owner) {
+      owner = await User.create({
+        fullName: 'EDUCORE Super Admin',
+        email,
+        password: await bcrypt.hash(password, 12),
+        role: 'super_admin',
+        isEmailVerified: true,
+        isActive: true
+      });
+      console.log('EDUCORE Super Admin owner account initialized.');
+    }
+  }
   await initializeEmailOutbox();
   startEmailOutboxWorker();
 

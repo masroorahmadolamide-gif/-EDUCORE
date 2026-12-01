@@ -4,14 +4,10 @@ const School = require('../models/School');
 const SchoolRegistrationLock = require('../models/SchoolRegistrationLock');
 const User = require('../models/user');
 const bcrypt = require('bcryptjs');
-const {
-  isEmailConfigured
-} = require('../services/emailService');
-const {
-  isEmailOutboxEncryptionConfigured,
-  queuePendingRegistrationEmails
-} = require('../services/emailOutboxService');
-
+const RedeemCode = require('../models/RedeemCode');
+const SubscriptionRedemption = require('../models/SubscriptionRedemption');
+const AdministrativeAuditLog = require('../models/AdministrativeAuditLog');
+const cloudinary = require('../config/cloudinary');
 const safeErrorCode = (error, fallback) => (
   typeof error?.code === 'string' &&
   /^[a-z0-9_-]{1,40}$/i.test(error.code)
@@ -22,7 +18,7 @@ const safeErrorCode = (error, fallback) => (
 const pendingRegistrationResponse = () => ({
   success: true,
   pending: true,
-  message: 'A matching registration is already pending. Use resend verification to queue or retry delivery; do not register again.'
+  message: 'A matching registration is already pending review. Please do not register again.'
 });
 
 const recoverPendingRegistration = async ({
@@ -38,12 +34,12 @@ const recoverPendingRegistration = async ({
     !school ||
     school.schoolCode !== normalizedCode ||
     school.email !== normalizedSchoolEmail ||
-    !school.isActive ||
+    (school.applicationStatus && school.applicationStatus !== 'Pending') ||
     (admin && (
       admin.email !== normalizedAdminEmail ||
       admin.role !== 'school_admin' ||
       String(admin.school) !== String(school._id) ||
-      !admin.isActive
+      !      admin.isActive
     )) ||
     (!admin && normalizedAdminEmail !== normalizedSchoolEmail)
   ) {
@@ -52,9 +48,7 @@ const recoverPendingRegistration = async ({
 
   if (admin) {
     const passwordMatches = await bcrypt.compare(adminPassword, admin.password);
-    if (!passwordMatches || (school.isEmailVerified && admin.isEmailVerified)) {
-      return false;
-    }
+    if (!passwordMatches) return false;
   }
 
   const hashedPassword = admin
@@ -73,7 +67,7 @@ const recoverPendingRegistration = async ({
         : await User.findOne({ email: normalizedAdminEmail }).session(session);
       if (
         !currentSchool ||
-        !currentSchool.isActive ||
+        (currentSchool.applicationStatus && currentSchool.applicationStatus !== 'Pending') ||
         currentSchool.schoolCode !== normalizedCode ||
         currentSchool.email !== normalizedSchoolEmail
       ) {
@@ -118,11 +112,6 @@ const recoverPendingRegistration = async ({
         currentAdmin = admins[0];
       }
 
-      await queuePendingRegistrationEmails({
-        user: currentAdmin,
-        school: currentSchool,
-        session
-      });
     });
   } finally {
     await session.endSession();
@@ -177,13 +166,6 @@ const registerSchool = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Admin password must be at least 8 characters and no more than 72 bytes.'
-      });
-    }
-
-    if (!isEmailConfigured() || !isEmailOutboxEncryptionConfigured()) {
-      return res.status(503).json({
-        success: false,
-        message: 'School registration is temporarily unavailable because verification email delivery is not configured.'
       });
     }
 
@@ -244,7 +226,11 @@ const registerSchool = async (req, res) => {
             email: normalizedSchoolEmail,
             phone: typeof phone === 'string' ? phone.trim() : '',
             address: typeof address === 'string' ? address.trim() : '',
-            isEmailVerified: false
+            applicationStatus: 'Pending',
+            isActive: false,
+            isEmailVerified: true,
+            subscriptionStatus: 'inactive',
+            subscriptionExpiresAt: null
           }],
           { session }
         );
@@ -256,16 +242,10 @@ const registerSchool = async (req, res) => {
             password: hashedPassword,
             role: 'school_admin',
             school: school._id,
-            isEmailVerified: false
+            isEmailVerified: true
           }],
           { session }
         );
-
-        await queuePendingRegistrationEmails({
-          user: admins[0],
-          school,
-          session
-        });
       });
     } finally {
       await session.endSession();
@@ -274,7 +254,7 @@ const registerSchool = async (req, res) => {
     return res.status(202).json({
       success: true,
       pending: true,
-      message: 'Registration has been saved. Verification email delivery is queued; it may take a few minutes.'
+      message: 'Registration submitted successfully. Your application is awaiting review, normally within 1–24 hours.'
     });
   } catch (error) {
     const errorCode = error.code === 11000
@@ -296,4 +276,211 @@ const registerSchool = async (req, res) => {
   }
 };
 
-module.exports = { registerSchool };
+const redeemSubscription = async (req, res) => {
+  try {
+    const rawCode = typeof req.body.code === 'string'
+      ? req.body.code.trim().toUpperCase()
+      : '';
+    if (!rawCode || rawCode.length > 128) {
+      return res.status(400).json({ success: false, message: 'Enter a valid subscription redeem code.' });
+    }
+    const school = await School.findById(req.user.school);
+    if (!school) return res.status(404).json({ success: false, message: 'School not found.' });
+    if (school.applicationStatus !== 'Approved') {
+      return res.status(403).json({
+        success: false,
+        code: 'SCHOOL_NOT_APPROVED',
+        message: 'Only approved schools can redeem subscription codes.'
+      });
+    }
+
+    const codeHash = crypto.createHash('sha256').update(rawCode).digest('hex');
+    const now = new Date();
+    const code = await RedeemCode.findOneAndUpdate(
+      { codeHash, status: 'unused', expiresAt: { $gt: now } },
+      { $set: { status: 'redeemed', redeemedAt: now } },
+      { returnDocument: 'after' }
+    );
+    if (!code) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid, expired, revoked or already redeemed code.'
+      });
+    }
+
+    const previousExpiry =
+      school.subscriptionStatus === 'active' &&
+      school.subscriptionExpiresAt &&
+      new Date(school.subscriptionExpiresAt) > now
+        ? new Date(school.subscriptionExpiresAt)
+        : now;
+    const newExpiry = new Date(
+      previousExpiry.getTime() + code.durationDays * 24 * 60 * 60 * 1000
+    );
+
+    code.redeemedBySchool = school._id;
+    code.redeemedByUser = req.user._id;
+    await code.save();
+    school.subscriptionStatus = 'active';
+    school.subscriptionStartedAt =
+      school.subscriptionStartedAt || now;
+    school.subscriptionExpiresAt = newExpiry;
+    await school.save();
+
+    await SubscriptionRedemption.create({
+      school: school._id,
+      redeemedBy: req.user._id,
+      redeemCode: code._id,
+      durationDays: code.durationDays,
+      previousExpiry: previousExpiry === now ? null : previousExpiry,
+      newExpiry
+    });
+    await AdministrativeAuditLog.create({
+      action: 'subscription.redeemed',
+      actor: req.user._id,
+      school: school._id,
+      details: { durationDays: code.durationDays, newExpiry },
+      ipAddress: req.ip || ''
+    });
+
+    return res.json({
+      success: true,
+      message: 'Subscription activated successfully.',
+      subscriptionExpiresAt: newExpiry,
+      subscriptionStatus: 'active'
+    });
+  } catch (error) {
+    console.error('Redeem subscription failed.', {
+      errorCode: safeErrorCode(error, 'SUBSCRIPTION_REDEMPTION_FAILED')
+    });
+    return res.status(500).json({ success: false, message: 'Could not redeem subscription.' });
+  }
+};
+
+const createStudent = async (req, res) => {
+  let uploadedPublicId = null;
+  try {
+    const fullName = typeof req.body.fullName === 'string' ? req.body.fullName.trim() : '';
+    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const className = typeof req.body.className === 'string' ? req.body.className.trim() : '';
+    const homeAddress = typeof req.body.homeAddress === 'string' ? req.body.homeAddress.trim() : '';
+    if (!fullName || fullName.length > 100 || className.length > 100 || homeAddress.length > 300) {
+      return res.status(400).json({ success: false, message: 'Provide a valid student name and optional student details.' });
+    }
+    if (email && (!email.includes('@') || email.length > 254)) {
+      return res.status(400).json({ success: false, message: 'Provide a valid student email or leave it blank.' });
+    }
+
+    const school = await School.findById(req.user.school);
+    if (!school || school.applicationStatus !== 'Approved') {
+      return res.status(403).json({ success: false, message: 'Only approved schools can provision students.' });
+    }
+
+    let profileImage = '';
+    if (req.file) {
+      const upload = await new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          { folder: 'educore/students', resource_type: 'image', timeout: 120000 },
+          (error, result) => error ? reject(error) : resolve(result)
+        );
+        stream.end(req.file.buffer);
+      });
+      profileImage = upload.secure_url;
+      uploadedPublicId = upload.public_id;
+    }
+
+    let studentId;
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const candidate = `STU-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
+      if (!await User.exists({ studentId: candidate })) {
+        studentId = candidate;
+        break;
+      }
+    }
+    if (!studentId) {
+      if (uploadedPublicId) await cloudinary.uploader.destroy(uploadedPublicId);
+      return res.status(500).json({ success: false, message: 'Could not allocate a unique Student ID.' });
+    }
+
+    const temporaryPassword = crypto.randomBytes(9).toString('base64url');
+    const hashedPassword = await bcrypt.hash(temporaryPassword, 12);
+    const student = await User.create({
+      fullName,
+      email: email || undefined,
+      password: hashedPassword,
+      role: 'student',
+      school: school._id,
+      studentId,
+      className,
+      homeAddress,
+      profileImage,
+      profileImageLocked: Boolean(profileImage),
+      createdBy: req.user._id,
+      mustChangePassword: true,
+      isEmailVerified: true,
+      isActive: true
+    });
+    await AdministrativeAuditLog.create({
+      action: 'student.created',
+      actor: req.user._id,
+      school: school._id,
+      details: { studentId, student: student._id },
+      ipAddress: req.ip || ''
+    });
+    return res.status(201).json({
+      success: true,
+      message: 'Student account created.',
+      student: {
+        id: student._id,
+        fullName: student.fullName,
+        email: student.email,
+        studentId,
+        className,
+        schoolCode: school.schoolCode,
+        temporaryPassword,
+        mustChangePassword: true
+      }
+    });
+  } catch (error) {
+    if (uploadedPublicId) await cloudinary.uploader.destroy(uploadedPublicId);
+    console.error('Create student failed.', {
+      errorCode: safeErrorCode(error, 'STUDENT_PROVISIONING_FAILED')
+    });
+    return res.status(error.code === 11000 ? 409 : 500).json({
+      success: false,
+      message: error.code === 11000
+        ? 'A student with these details already exists.'
+        : 'Could not create student account.'
+    });
+  }
+};
+
+const deactivateStudent = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.studentId)) {
+      return res.status(400).json({ success: false, message: 'Invalid student ID.' });
+    }
+    const student = await User.findOne({
+      _id: req.params.studentId,
+      school: req.user.school,
+      role: 'student'
+    });
+    if (!student) return res.status(404).json({ success: false, message: 'Student not found in your school.' });
+    student.isActive = false;
+    student.deactivatedAt = new Date();
+    await student.save();
+    await AdministrativeAuditLog.create({
+      action: 'student.deactivated',
+      actor: req.user._id,
+      school: req.user.school,
+      details: { studentId: student.studentId, student: student._id },
+      ipAddress: req.ip || ''
+    });
+    return res.json({ success: true, message: 'Student account deactivated. Its Student ID will not be recycled.' });
+  } catch (error) {
+    console.error('Deactivate student failed.');
+    return res.status(500).json({ success: false, message: 'Could not deactivate student.' });
+  }
+};
+
+module.exports = { registerSchool, redeemSubscription, createStudent, deactivateStudent };

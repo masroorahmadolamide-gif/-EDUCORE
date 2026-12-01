@@ -12,7 +12,8 @@ const {
 } = require('../controllers/authController');
 const {
   protect,
-  protectForLogout
+  protectForLogout,
+  protectAllowSchoolUnavailable
 } = require('../middleware/authMiddleware');
 const {
   loginLimiter,
@@ -35,6 +36,6 @@ router.post('/verify-email', registrationLimiter, verifyEmail);
 router.post('/resend-verification', registrationLimiter, resendVerification);
 
 // Restore and validate an existing session.
-router.get('/me', protect, currentUser);
+router.get('/me', protectAllowSchoolUnavailable, currentUser);
 
 module.exports = router;

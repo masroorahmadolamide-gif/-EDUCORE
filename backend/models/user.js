@@ -25,7 +25,7 @@ const userSchema = new mongoose.Schema(
 
     role: {
       type: String,
-      enum: ['student', 'teacher', 'school_admin'],
+      enum: ['student', 'teacher', 'school_admin', 'super_admin'],
       default: 'student',
       required: true
     },
@@ -70,6 +70,16 @@ const userSchema = new mongoose.Schema(
     profileImageLocked: {
       type: Boolean,
       default: false
+    },
+    className: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: ''
+    },
+    deactivatedAt: {
+      type: Date,
+      default: null
     },
 
     createdBy: {

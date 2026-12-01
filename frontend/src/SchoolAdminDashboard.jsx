@@ -14,6 +14,17 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [invitation, setInvitation] = useState(null);
+  const [redeemCode, setRedeemCode] = useState('');
+  const [subscriptionLoading, setSubscriptionLoading] = useState(false);
+  const [subscriptionMessage, setSubscriptionMessage] = useState('');
+  const [studentForm, setStudentForm] = useState({
+    fullName: '',
+    email: '',
+    className: '',
+    homeAddress: ''
+  });
+  const [photo, setPhoto] = useState(null);
+  const [studentResult, setStudentResult] = useState(null);
 
   const generateCode = async (e) => {
     e.preventDefault();
@@ -70,6 +81,125 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
       setError('Copy failed. Please select and copy the code manually.');
     }
   };
+
+  const redeemSubscription = async (event) => {
+    event.preventDefault();
+    setSubscriptionLoading(true);
+    setError('');
+    setSubscriptionMessage('');
+    try {
+      const token = localStorage.getItem('educoreToken');
+      const response = await fetch(`${API_BASE_URL}/schools/subscription/redeem`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ code: redeemCode })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || 'Could not redeem this code.');
+      setSubscriptionMessage(data.message);
+      window.location.reload();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubscriptionLoading(false);
+    }
+  };
+
+  const createStudent = async (event) => {
+    event.preventDefault();
+    setLoading(true);
+    setError('');
+    setSuccess('');
+    setStudentResult(null);
+    try {
+      const token = localStorage.getItem('educoreToken');
+      const body = new FormData();
+      body.append('fullName', studentForm.fullName);
+      body.append('email', studentForm.email);
+      body.append('className', studentForm.className);
+      body.append('homeAddress', studentForm.homeAddress);
+      if (photo) body.append('photo', photo);
+      const response = await fetch(`${API_BASE_URL}/schools/students`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || 'Could not provision student.');
+      setStudentResult(data.student);
+      setSuccess('Student account created successfully.');
+      setStudentForm({ fullName: '', email: '', className: '', homeAddress: '' });
+      setPhoto(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const applicationStatus = user?.schoolInfo?.applicationStatus || 'Approved';
+  const subscriptionStatus = user?.schoolInfo?.subscriptionStatus || 'inactive';
+
+  if (applicationStatus === 'Pending') {
+    return (
+      <main className="school-register-page">
+        <section className="school-register-card school-register-pending-card">
+          <img className="school-register-logo" src="/educore-logo.jpg" alt="EDUCORE" />
+          <span className="school-register-eyebrow">APPLICATION UNDER REVIEW</span>
+          <h1>We are reviewing your school</h1>
+          <p className="school-register-subtitle">
+            Your application has been submitted successfully. Review normally takes approximately 1–24 hours.
+          </p>
+          <button type="button" className="school-register-primary" onClick={onLogout}>Back to sign in</button>
+        </section>
+      </main>
+    );
+  }
+
+  if (applicationStatus === 'Approved' && !['active'].includes(subscriptionStatus)) {
+    const expired = subscriptionStatus === 'expired';
+    return (
+      <main className="school-register-page">
+        <section className="school-register-card school-register-pending-card">
+          <img className="school-register-logo" src="/educore-logo.jpg" alt="EDUCORE" />
+          <span className="school-register-eyebrow">{expired ? 'SUBSCRIPTION EXPIRED' : 'SCHOOL APPROVED'}</span>
+          <h1>{expired ? 'Renew your school subscription' : 'Activate your school subscription'}</h1>
+          <p className="school-register-subtitle">
+            {expired
+              ? 'Your school subscription has expired. Contact EDUCORE Business to renew access.'
+              : 'Congratulations, your school application has been approved. Activate a subscription to restore dashboard access.'}
+          </p>
+          {expired && user?.schoolInfo?.subscriptionExpiresAt && (
+            <p className="school-register-helper">
+              Expiry date: {new Date(user.schoolInfo.subscriptionExpiresAt).toLocaleString()}
+            </p>
+          )}
+          <a
+            className="school-register-primary"
+            href="https://wa.me/2348068928615?text=Hello%20EDUCORE%2C%20our%20school%20application%20has%20been%20approved.%20We%20would%20like%20to%20activate%20our%20school%20subscription.%20Please%20provide%20payment%20instructions."
+            target="_blank"
+            rel="noreferrer"
+          >
+            Contact EDUCORE Business on WhatsApp
+          </a>
+          <form onSubmit={redeemSubscription} className="school-register-form-section">
+            <div className="school-register-field">
+              <label htmlFor="redeemCode">Subscription redeem code</label>
+              <input id="redeemCode" value={redeemCode} onChange={event => setRedeemCode(event.target.value)} placeholder="EDU-..." required />
+            </div>
+            {error && <div className="school-register-error" role="alert">{error}</div>}
+            {subscriptionMessage && <p className="school-register-feedback" role="status">{subscriptionMessage}</p>}
+            <button type="submit" className="school-register-primary" disabled={subscriptionLoading}>
+              {subscriptionLoading ? 'Activating...' : 'Redeem subscription code'}
+            </button>
+          </form>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <div className={`admin-dashboard${sidebarCollapsed ? ' admin-sidebar-collapsed' : ''}`}>
@@ -279,6 +409,38 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
               </div>
             )}
 
+          </div>
+        </section>
+
+        <section className="admin-content" id="students">
+          <div className="admin-section-heading">
+            <div><h2>New Student</h2><p>Provision an official school student account.</p></div>
+          </div>
+          <div className="invitation-card">
+            <form onSubmit={createStudent}>
+              <label>Student full name</label>
+              <input value={studentForm.fullName} onChange={event => setStudentForm(previous => ({ ...previous, fullName: event.target.value }))} required />
+              <label>Email/Gmail <span>(optional)</span></label>
+              <input type="email" value={studentForm.email} onChange={event => setStudentForm(previous => ({ ...previous, email: event.target.value }))} />
+              <label>Class</label>
+              <input value={studentForm.className} onChange={event => setStudentForm(previous => ({ ...previous, className: event.target.value }))} />
+              <label>Home address</label>
+              <input value={studentForm.homeAddress} onChange={event => setStudentForm(previous => ({ ...previous, homeAddress: event.target.value }))} />
+              <label>Official photograph</label>
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => setPhoto(event.target.files?.[0] || null)} />
+              {error && <div className="admin-message admin-error">{error}</div>}
+              {success && <div className="admin-message admin-success">{success}</div>}
+              <button type="submit" className="generate-button" disabled={loading}>{loading ? 'Creating...' : 'Create Student Account'}</button>
+            </form>
+            {studentResult && (
+              <div className="generated-invitation">
+                <p className="generated-label">STUDENT ACCESS DETAILS</p>
+                <div className="generated-code"><strong>{studentResult.studentId}</strong></div>
+                <p><strong>School code:</strong> {studentResult.schoolCode}</p>
+                <p><strong>Temporary password:</strong> {studentResult.temporaryPassword}</p>
+                <p>Provide these details securely to the student. The official photograph remains controlled by the school.</p>
+              </div>
+            )}
           </div>
         </section>
 

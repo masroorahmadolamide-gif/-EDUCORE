@@ -8,12 +8,14 @@ import TeacherDashboard from './TeacherDashboard';
 import StudentDashboard from './StudentDashboard';
 import EmailVerification from './EmailVerification';
 import API_BASE_URL, { fetchWithTimeout } from './api';
+import OwnerPortal from './OwnerPortal';
+import { Route, Routes } from 'react-router-dom';
 import './App.css';
 
 const AUTHORIZED_ROLES = new Set(['student', 'teacher', 'school_admin']);
 const AUTH_API_URL = `${API_BASE_URL}/auth`;
 
-function App() {
+function MainApp() {
   const [user, setUser] = useState(null);
   const [page, setPage] = useState('auth');
   const [isRestoringSession, setIsRestoringSession] = useState(true);
@@ -219,6 +221,44 @@ function App() {
     );
   }
 
+  const schoolApplicationStatus = user?.schoolInfo?.applicationStatus;
+  const subscriptionStatus = user?.schoolInfo?.subscriptionStatus;
+
+  if (schoolApplicationStatus === 'Pending' && user.role !== 'school_admin') {
+    return (
+      <main className="app-session-error" role="status">
+        <h1>School application awaiting review</h1>
+        <p>Review normally takes approximately 1–24 hours.</p>
+        <button type="button" onClick={handleLogout}>Back to sign in</button>
+      </main>
+    );
+  }
+
+  if (
+    schoolApplicationStatus === 'Approved' &&
+    subscriptionStatus &&
+    subscriptionStatus !== 'active'
+  ) {
+    return (
+      <main className="app-session-error" role="alert">
+        <h1>{subscriptionStatus === 'expired' ? 'Subscription expired' : 'Subscription not active'}</h1>
+        {user?.schoolInfo?.subscriptionExpiresAt && (
+          <p>Expiry date: {new Date(user.schoolInfo.subscriptionExpiresAt).toLocaleString()}</p>
+        )}
+        <p>Contact EDUCORE Business to renew your school subscription.</p>
+        <a
+          className="auth-submit-button"
+          href="https://wa.me/2348068928615?text=Hello%20EDUCORE%2C%20we%20would%20like%20to%20renew%20our%20school%20subscription."
+          target="_blank"
+          rel="noreferrer"
+        >
+          Contact EDUCORE on WhatsApp
+        </a>
+        <button type="button" onClick={handleLogout}>Sign out</button>
+      </main>
+    );
+  }
+
   if (user.role === 'school_admin') {
     return (
       <SchoolAdminDashboard
@@ -263,6 +303,15 @@ function App() {
         <button type="button" onClick={handleLogout}>Sign out</button>
       </div>
     </main>
+  );
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route path="/ancient-owner-control" element={<OwnerPortal />} />
+      <Route path="*" element={<MainApp />} />
+    </Routes>
   );
 }
 

@@ -109,7 +109,7 @@ function SchoolRegister({ onBack }) {
       setForm(previous => ({ ...previous, adminPassword: '' }));
       setSuccess(
         data.message ||
-        'Your school registration has been submitted. Please verify your email address.'
+        'Your school application has been submitted and is awaiting review.'
       );
     } catch (err) {
       if (
@@ -213,7 +213,7 @@ function SchoolRegister({ onBack }) {
               ? 'REGISTRATION STATUS NOT CONFIRMED'
               : 'REGISTRATION SUBMITTED'}
           </span>
-          <h1>{registrationNeedsConfirmation ? 'Check registration status' : 'Check your inbox'}</h1>
+          <h1>{registrationNeedsConfirmation ? 'Check registration status' : 'Application submitted'}</h1>
           <p className="school-register-subtitle">
             {success || error || 'Your registration is awaiting email verification.'}
           </p>
@@ -230,8 +230,8 @@ function SchoolRegister({ onBack }) {
 
           <p className="school-register-helper">
             {registrationNeedsConfirmation
-              ? 'Use resend verification to recover a pending registration. If no registration exists yet, the resend request will not create one.'
-              : 'Check your inbox and spam folder for the verification email. Your account cannot sign in until the required verification is complete.'}
+              ? 'Use resend verification only if needed. Do not submit this registration again.'
+              : 'EDUCORE will review your application. Review normally takes approximately 1–24 hours.'}
           </p>
 
           <button
