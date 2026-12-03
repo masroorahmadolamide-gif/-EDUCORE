@@ -25,28 +25,67 @@ const safeErrorCode = error => (
     : 'STARTUP_FAILED'
 );
 
+const redactStartupDetails = value => {
+  let details = String(value || '');
+  for (const [name, secret] of Object.entries(process.env)) {
+    if (
+      secret &&
+      /SECRET|PASSWORD|TOKEN|URI|KEY|CREDENTIAL/i.test(name)
+    ) {
+      details = details.split(secret).join('[REDACTED]');
+    }
+  }
+  return details.replace(
+    /mongodb(?:\+srv)?:\/\/[^\s"'<>]+/gi,
+    'mongodb://[REDACTED]'
+  );
+};
+
 const PORT = process.env.PORT || 5000;
+let startupStage = 'initialization';
 
 const startServer = async () => {
+  startupStage = 'MongoDB connection';
   await connectDB();
+  startupStage = 'school status migration';
   await Promise.all([
     School.updateMany(
-      { applicationStatus: { $exists: false }, isActive: true },
+      {
+        applicationStatus: { $exists: false },
+        isActive: { $ne: false },
+        isEmailVerified: { $ne: false }
+      },
       { $set: { applicationStatus: 'Approved' } }
+    ),
+    School.updateMany(
+      {
+        applicationStatus: { $exists: false },
+        isActive: { $ne: false },
+        isEmailVerified: false
+      },
+      { $set: { applicationStatus: 'Pending' } }
     ),
     School.updateMany(
       { applicationStatus: { $exists: false }, isActive: false },
       { $set: { applicationStatus: 'Suspended' } }
     ),
     School.updateMany(
-      { subscriptionStatus: { $exists: false }, isActive: true },
+      {
+        subscriptionStatus: { $exists: false },
+        isActive: { $ne: false },
+        isEmailVerified: { $ne: false }
+      },
       { $set: { subscriptionStatus: 'active' } }
     ),
     School.updateMany(
-      { subscriptionStatus: { $exists: false }, isActive: false },
+      {
+        subscriptionStatus: { $exists: false },
+        $or: [{ isActive: false }, { isEmailVerified: false }]
+      },
       { $set: { subscriptionStatus: 'inactive' } }
     )
   ]);
+  startupStage = 'Super Admin environment validation';
   const ownerEmail = process.env.SUPER_ADMIN_EMAIL;
   const ownerPassword = process.env.SUPER_ADMIN_PASSWORD;
   if (
@@ -64,12 +103,14 @@ const startServer = async () => {
     if (!email.includes('@') || password.length < 12 || Buffer.byteLength(password, 'utf8') > 72) {
       throw new Error('SUPER_ADMIN_EMAIL and a 12-character SUPER_ADMIN_PASSWORD are required for owner bootstrap.');
     }
+    startupStage = 'Super Admin account lookup';
     const existingAccount = await User.findOne({ email });
     if (existingAccount && existingAccount.role !== 'super_admin') {
       throw new Error('SUPER_ADMIN_EMAIL is already assigned to a non-owner account.');
     }
     let owner = existingAccount;
     if (!owner) {
+      startupStage = 'Super Admin account bootstrap';
       owner = await User.create({
         fullName: 'EDUCORE Super Admin',
         email,
@@ -81,17 +122,24 @@ const startServer = async () => {
       console.log('EDUCORE Super Admin owner account initialized.');
     }
   }
+  startupStage = 'email outbox initialization';
   await initializeEmailOutbox();
+  startupStage = 'email outbox worker startup';
   startEmailOutboxWorker();
 
-  app.listen(PORT, () => {
+  startupStage = 'HTTP listener binding';
+  app.listen(PORT, '0.0.0.0', () => {
     console.log(`EDUCORE server running on port ${PORT}`);
   });
 };
 
 startServer().catch(error => {
   console.error('Backend startup failed.', {
-    errorCode: safeErrorCode(error)
+    startupStage,
+    errorCode: safeErrorCode(error),
+    errorName: redactStartupDetails(error?.name || 'Error'),
+    errorMessage: redactStartupDetails(error?.message || 'Unknown startup error.'),
+    errorStack: redactStartupDetails(error?.stack || '')
   });
   process.exitCode = 1;
 });

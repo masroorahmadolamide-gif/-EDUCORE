@@ -83,17 +83,23 @@ function OwnerPortal() {
 
   const endSession = async () => {
     const token = localStorage.getItem(OWNER_TOKEN_KEY);
+    let logoutError = '';
     try {
       if (token) {
-        await fetchWithTimeout(`${OWNER_URL}/logout`, {
+        const response = await fetchWithTimeout(`${OWNER_URL}/logout`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` }
         });
+        if (!response.ok && response.status !== 401) {
+          logoutError = 'Owner access was removed from this device, but the server could not revoke the session.';
+        }
       }
+    } catch {
+      logoutError = 'Owner access was removed from this device, but the server could not be reached to revoke the session.';
     } finally {
       localStorage.removeItem(OWNER_TOKEN_KEY);
       setUser(null);
-      setError('');
+      setError(logoutError);
     }
   };
 

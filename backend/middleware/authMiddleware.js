@@ -17,7 +17,10 @@ const authenticateSession = async (
   req,
   res,
   next,
-  { allowUnavailableAccount = false } = {}
+  {
+    allowUnavailableAccount = false,
+    allowUnavailableSchool = false
+  } = {}
 ) => {
   const authHeader = req.headers.authorization;
 
@@ -163,7 +166,7 @@ const authenticateSession = async (
         : school?.subscriptionStatus || 'inactive';
 
     if (applicationStatus === 'Pending') {
-      if (allowUnavailableAccount) {
+      if (allowUnavailableSchool) {
         req.user = user;
         req.authSession = authSession;
         req.schoolAccess = { applicationStatus, subscriptionStatus };
@@ -178,6 +181,12 @@ const authenticateSession = async (
     }
 
     if (applicationStatus === 'Rejected' || applicationStatus === 'Suspended') {
+      if (allowUnavailableSchool) {
+        req.user = user;
+        req.authSession = authSession;
+        req.schoolAccess = { applicationStatus, subscriptionStatus };
+        return next();
+      }
       return res.status(403).json({
         success: false,
         code: applicationStatus === 'Rejected' ? 'SCHOOL_REJECTED' : 'SCHOOL_SUSPENDED',
@@ -189,7 +198,7 @@ const authenticateSession = async (
     }
 
     if (!school || !school.isActive) {
-      if (allowUnavailableAccount) {
+      if (allowUnavailableSchool) {
         req.user = user;
         req.authSession = authSession;
         req.schoolAccess = { applicationStatus, subscriptionStatus };
@@ -204,7 +213,7 @@ const authenticateSession = async (
     }
 
     if (subscriptionStatus !== 'active') {
-      if (allowUnavailableAccount) {
+      if (allowUnavailableSchool) {
         req.user = user;
         req.authSession = authSession;
         req.schoolAccess = { applicationStatus, subscriptionStatus };
@@ -237,7 +246,7 @@ const protectForLogout = (req, res, next) =>
   authenticateSession(req, res, next, { allowUnavailableAccount: true });
 
 const protectAllowSchoolUnavailable = (req, res, next) =>
-  authenticateSession(req, res, next, { allowUnavailableAccount: true });
+  authenticateSession(req, res, next, { allowUnavailableSchool: true });
 
 const schoolAdminOnly = (req, res, next) => {
   if (req.user && req.user.role === 'school_admin' && req.user.school) {

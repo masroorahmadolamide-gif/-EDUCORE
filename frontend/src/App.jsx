@@ -309,7 +309,7 @@ function MainApp() {
 function App() {
   return (
     <Routes>
-      <Route path="/ancient-owner-control" element={<OwnerPortal />} />
+      <Route path="/ancient-owner-control/*" element={<OwnerPortal />} />
       <Route path="*" element={<MainApp />} />
     </Routes>
   );
