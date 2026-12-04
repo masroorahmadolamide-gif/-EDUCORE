@@ -328,19 +328,19 @@ nav a.active {
     margin-bottom: 35px;
   }
 
-  .logo span,
-  .menu-title,
-  nav a:not(.active),
-  .sidebar-bottom a {
+  .app .logo span,
+  .app .menu-title,
+  .app nav a:not(.active),
+  .app .sidebar-bottom a {
     display: none;
   }
 
-  nav a.active {
+  .app nav a.active {
     font-size: 0;
     text-align: center;
   }
 
-  nav a.active::first-letter {
+  .app nav a.active::first-letter {
     font-size: 20px;
   }
 

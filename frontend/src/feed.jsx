@@ -354,7 +354,9 @@ function PostCard({
         method: post.isLiked ? 'DELETE' : 'PUT'
       });
     } catch (error) {
-      toast.error('Like failed', error.message);
+      if (error.message !== 'Session expired. Please log in again.') {
+        toast.error('Like failed', error.message);
+      }
     } finally {
       setBusy(false);
     }
@@ -379,7 +381,9 @@ function PostCard({
       setCommentsOpen(true);
       toast.success('Comment added', 'Your comment has been posted.');
     } catch (error) {
-      toast.error('Comment failed', error.message);
+      if (error.message !== 'Session expired. Please log in again.') {
+        toast.error('Comment failed', error.message);
+      }
     } finally {
       setBusy(false);
     }
@@ -398,7 +402,9 @@ function PostCard({
       setPendingCommentDeleteId(null);
       toast.success('Comment deleted', 'The comment has been removed.');
     } catch (error) {
-      toast.error('Comment deletion failed', error.message);
+      if (error.message !== 'Session expired. Please log in again.') {
+        toast.error('Comment deletion failed', error.message);
+      }
     } finally {
       setBusy(false);
     }

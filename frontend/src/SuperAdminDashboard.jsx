@@ -110,6 +110,9 @@ function SuperAdminDashboard({ user, onLogout, onSessionExpired }) {
     const data = await response.json().catch(() => ({}));
     if (response.status === 401 || response.status === 403) {
       onSessionExpired?.();
+      const sessionError = new Error(data.message || 'Owner session expired. Sign in again.');
+      sessionError.sessionExpired = true;
+      throw sessionError;
     }
     if (!response.ok) {
       throw new Error(data.message || 'The request could not be completed.');
@@ -147,7 +150,7 @@ function SuperAdminDashboard({ user, onLogout, onSessionExpired }) {
     try {
       applyData(await fetchAll());
     } catch (loadError) {
-      toast.error('Data could not be refreshed', loadError.message);
+      if (!loadError.sessionExpired) toast.error('Data could not be refreshed', loadError.message);
     } finally {
       setRefreshing(false);
     }
@@ -160,7 +163,7 @@ function SuperAdminDashboard({ user, onLogout, onSessionExpired }) {
         if (active) applyData(data);
       })
       .catch(loadError => {
-        if (active) toast.error('Platform data unavailable', loadError.message);
+        if (active && !loadError.sessionExpired) toast.error('Platform data unavailable', loadError.message);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -175,7 +178,7 @@ function SuperAdminDashboard({ user, onLogout, onSessionExpired }) {
       await load(false);
       return result;
     } catch (actionError) {
-      toast.error('Action failed', actionError.message);
+      if (!actionError.sessionExpired) toast.error('Action failed', actionError.message);
       return null;
     }
   };
