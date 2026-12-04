@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import API_BASE_URL, { fetchWithTimeout } from './api';
+import useToast from './useToast';
 import './auth.css';
 
 const API_URL = `${API_BASE_URL}/auth`;
@@ -10,15 +11,16 @@ const accessTypes = [
   { id: 'admin', label: 'School Admin' }
 ];
 
-function Auth({ onLogin, onSchoolRegister, sessionMessage = '' }) {
+function Auth({ onLogin, onSchoolRegister }) {
+  const toast = useToast();
   const [accessType, setAccessType] = useState('student');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [resending, setResending] = useState(false);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
+  const [activationLoading, setActivationLoading] = useState(false);
+  const [showRedeemActivation, setShowRedeemActivation] = useState(false);
+  const [redeemCode, setRedeemCode] = useState('');
   const loginInFlight = useRef(false);
-  const resendInFlight = useRef(false);
+  const activationInFlight = useRef(false);
 
   const [form, setForm] = useState({
     schoolCode: '',
@@ -36,9 +38,9 @@ function Auth({ onLogin, onSchoolRegister, sessionMessage = '' }) {
 
   const changeAccess = (type) => {
     setAccessType(type);
-    setError('');
-    setMessage('');
     setShowPassword(false);
+    setShowRedeemActivation(false);
+    setRedeemCode('');
   };
 
   const handleSubmit = async (e) => {
@@ -46,8 +48,6 @@ function Auth({ onLogin, onSchoolRegister, sessionMessage = '' }) {
     if (loginInFlight.current) return;
     loginInFlight.current = true;
     setLoading(true);
-    setError('');
-    setMessage('');
 
     let payload;
 
@@ -93,9 +93,11 @@ function Auth({ onLogin, onSchoolRegister, sessionMessage = '' }) {
       localStorage.setItem('educoreToken', data.token);
       localStorage.setItem('educoreUser', JSON.stringify(data.user));
 
+      toast.success('Login successful', 'Welcome back to EDUCORE.');
       onLogin(data.user);
     } catch (err) {
-      setError(
+      toast.error(
+        'Login failed',
         err.name === 'TimeoutError'
           ? 'Sign-in timed out. Check your connection and try again.'
           : err.name === 'TypeError'
@@ -108,54 +110,89 @@ function Auth({ onLogin, onSchoolRegister, sessionMessage = '' }) {
     }
   };
 
-  const resendVerification = async () => {
-    if (resendInFlight.current) return;
-    if (!form.email.trim()) {
-      setMessage('Enter your administrator email first.');
+  const activateSubscription = async (event) => {
+    event.preventDefault();
+    if (activationInFlight.current) return;
+    if (!form.email.trim() || !form.password) {
+      toast.warning('Credentials required', 'Enter your School Admin email and password before activating.');
       return;
     }
 
-    resendInFlight.current = true;
-    setResending(true);
-    setMessage('');
+    activationInFlight.current = true;
+    setActivationLoading(true);
+    let token = '';
 
     try {
-      const response = await fetchWithTimeout(`${API_URL}/resend-verification`, {
+      const loginResponse = await fetchWithTimeout(`${API_URL}/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: form.email.trim().toLowerCase()
+          loginType: 'school_admin',
+          email: form.email.trim().toLowerCase(),
+          password: form.password
         })
       });
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Unable to resend verification.');
+      const loginData = await loginResponse.json().catch(() => ({}));
+      if (!loginResponse.ok) {
+        throw new Error(loginData.message || 'Could not verify the School Admin account.');
       }
+      if (loginData.user?.role !== 'school_admin' || !loginData.token) {
+        throw new Error('Only a verified School Admin can activate a subscription.');
+      }
+      token = loginData.token;
 
-      setMessage(data.message || 'Verification request sent.');
-    } catch (err) {
-      setMessage(
-        err.name === 'TimeoutError'
-          ? 'The resend request timed out. Try again shortly.'
-          : err.name === 'TypeError'
+      const response = await fetchWithTimeout(`${API_BASE_URL}/schools/subscription/redeem`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ code: redeemCode })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || 'Could not activate this subscription.');
+
+      const user = {
+        ...loginData.user,
+        schoolInfo: {
+          ...loginData.user.schoolInfo,
+          subscriptionStatus: 'active',
+          subscriptionExpiresAt: data.subscriptionExpiresAt
+        }
+      };
+      localStorage.setItem('educoreToken', token);
+      localStorage.setItem('educoreUser', JSON.stringify(user));
+      toast.success('Subscription activated', data.message || 'Opening your school dashboard.');
+      token = '';
+      window.setTimeout(() => onLogin(user), 900);
+    } catch (activationError) {
+      if (token) {
+        await fetchWithTimeout(`${API_URL}/logout`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` }
+        }).catch(() => {});
+      }
+      toast.error(
+        'Activation failed',
+        activationError.name === 'TimeoutError'
+          ? 'Activation timed out. Check your connection and try again.'
+          : activationError.name === 'TypeError'
             ? 'Could not reach EDUCORE. Check your connection and try again.'
-            : err.message
+            : activationError.message || 'Could not activate this subscription.'
       );
     } finally {
-      resendInFlight.current = false;
-      setResending(false);
+      activationInFlight.current = false;
+      setActivationLoading(false);
     }
   };
 
   const handleForgotPassword = () => {
     if (accessType === 'student') {
-      setMessage('Please contact your school administrator to reset your password.');
+      toast.info('Password reset', 'Please contact your school administrator.');
     } else if (accessType === 'teacher') {
-      setMessage('Please contact your school administrator to reset your password.');
+      toast.info('Password reset', 'Please contact your school administrator.');
     } else {
-      setMessage('Password recovery is not available yet. Please contact EDUCORE support.');
+      toast.info('Password reset', 'Please contact EDUCORE support.');
     }
   };
 
@@ -213,12 +250,6 @@ function Auth({ onLogin, onSchoolRegister, sessionMessage = '' }) {
               {isAdmin && 'Access your school management dashboard.'}
             </p>
           </div>
-
-          {(error || sessionMessage) && (
-            <div className="auth-error" role="alert">
-              {error || sessionMessage}
-            </div>
-          )}
 
           <form onSubmit={handleSubmit} className="auth-form">
             {(isStudent || isTeacher) && (
@@ -351,18 +382,38 @@ function Auth({ onLogin, onSchoolRegister, sessionMessage = '' }) {
           </form>
 
           {isAdmin && (
-            <button
-              type="button"
-              className="resend-verification"
-              onClick={resendVerification}
-              disabled={resending}
-            >
-              {resending ? 'Sending...' : 'Resend verification email'}
-            </button>
-          )}
-
-          {message && (
-            <p className="auth-message" role="status">{message}</p>
+            <section className="auth-activation-option" aria-label="Subscription activation">
+              <p>School subscription expired?</p>
+              <button
+                type="button"
+                className="auth-activation-toggle"
+                onClick={() => {
+                  setShowRedeemActivation(value => !value);
+                }}
+                aria-expanded={showRedeemActivation}
+              >
+                {showRedeemActivation
+                  ? 'Hide redeem code activation'
+                  : 'Activate Subscription with Redeem Code'}
+              </button>
+              {showRedeemActivation && (
+                <form className="auth-activation-form" onSubmit={activateSubscription}>
+                  <label htmlFor="login-redeem-code">School redeem code</label>
+                  <input
+                    id="login-redeem-code"
+                    value={redeemCode}
+                    onChange={event => setRedeemCode(event.target.value)}
+                    placeholder="Enter your school redeem code"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    required
+                  />
+                  <button type="submit" disabled={activationLoading}>
+                    {activationLoading ? 'Activating...' : 'Activate subscription'}
+                  </button>
+                </form>
+              )}
+            </section>
           )}
 
           <div className="auth-help">

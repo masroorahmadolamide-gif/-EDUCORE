@@ -294,24 +294,32 @@ exports.setSchoolSuspension = async (req, res) => {
 
 exports.generateRedeemCode = async (req, res) => {
   try {
+    const schoolId = req.body.schoolId;
+    if (!mongoose.Types.ObjectId.isValid(schoolId)) {
+      return res.status(400).json({ success: false, message: 'Choose a school for this redeem code.' });
+    }
     const duration = Number(req.body.durationDays);
     if (!Number.isInteger(duration) || duration < 1 || duration > 3650) {
       return res.status(400).json({ success: false, message: 'Duration must be a whole number from 1 to 3650 days.' });
     }
+    const school = await School.findById(schoolId).select('_id schoolName');
+    if (!school) return res.status(404).json({ success: false, message: 'School not found.' });
     const rawCode = `EDU-${crypto.randomBytes(18).toString('base64url').toUpperCase()}`;
     const codeHash = crypto.createHash('sha256').update(rawCode).digest('hex');
     const code = await RedeemCode.create({
       codeHash,
+      school: school._id,
       durationDays: duration,
       createdBy: req.user._id,
       expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
     });
-    await audit(req, 'subscription.code.generated', null, { redeemCodeId: code._id, durationDays: duration });
+    await audit(req, 'subscription.code.generated', school._id, { redeemCodeId: code._id, durationDays: duration });
     return res.status(201).json({
       success: true,
       code: rawCode,
       redeemCode: {
         id: code._id,
+        school: { id: school._id, schoolName: school.schoolName },
         durationDays: duration,
         status: code.status,
         expiresAt: code.expiresAt,
@@ -329,6 +337,7 @@ exports.listRedeemCodes = async (req, res) => {
     const codes = await RedeemCode.find()
       .select('-codeHash')
       .populate('createdBy', 'fullName email')
+      .populate('school', 'schoolName schoolCode')
       .populate('redeemedBySchool', 'schoolName schoolCode')
       .populate('redeemedByUser', 'fullName email')
       .sort({ createdAt: -1 })

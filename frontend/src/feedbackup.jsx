@@ -7,6 +7,7 @@ import {
   useState
 } from 'react';
 import API_BASE_URL from './api';
+import useToast from './useToast';
 import './feed.css';
 
 const API_URL = `${API_BASE_URL}/feed`;
@@ -41,12 +42,7 @@ function FeedImageCarousel({ images = [], postId }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const touchStartX = useRef(null);
   const imageCount = usableImages.length;
-
-  useEffect(() => {
-    setActiveIndex(current =>
-      Math.min(current, Math.max(0, imageCount - 1))
-    );
-  }, [imageCount]);
+  const safeActiveIndex = Math.min(activeIndex, Math.max(0, imageCount - 1));
 
   if (imageCount === 0) return null;
 
@@ -57,12 +53,12 @@ function FeedImageCarousel({ images = [], postId }) {
   const handleKeyDown = (event) => {
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      goTo(activeIndex - 1);
+      goTo(safeActiveIndex - 1);
     }
 
     if (event.key === 'ArrowRight') {
       event.preventDefault();
-      goTo(activeIndex + 1);
+      goTo(safeActiveIndex + 1);
     }
   };
 
@@ -87,8 +83,8 @@ function FeedImageCarousel({ images = [], postId }) {
     if (Math.abs(distance) < 45 || imageCount < 2) return;
 
     goTo(distance < 0
-      ? activeIndex + 1
-      : activeIndex - 1
+      ? safeActiveIndex + 1
+      : safeActiveIndex - 1
     );
   };
 
@@ -111,7 +107,7 @@ function FeedImageCarousel({ images = [], postId }) {
         <div
           className="feed-carousel-track"
           style={{
-            transform: `translateX(-${activeIndex * 100}%)`
+            transform: `translateX(-${safeActiveIndex * 100}%)`
           }}
         >
           {usableImages.map((image, index) => (
@@ -136,13 +132,13 @@ function FeedImageCarousel({ images = [], postId }) {
             className="feed-carousel-counter"
             aria-live="polite"
           >
-            {activeIndex + 1} / {imageCount}
+            {safeActiveIndex + 1} / {imageCount}
           </span>
 
           <button
             type="button"
             className="feed-carousel-arrow feed-carousel-previous"
-            onClick={() => goTo(activeIndex - 1)}
+            onClick={() => goTo(safeActiveIndex - 1)}
             aria-label="Previous photo"
           >
             <span aria-hidden="true">‹</span>
@@ -151,7 +147,7 @@ function FeedImageCarousel({ images = [], postId }) {
           <button
             type="button"
             className="feed-carousel-arrow feed-carousel-next"
-            onClick={() => goTo(activeIndex + 1)}
+            onClick={() => goTo(safeActiveIndex + 1)}
             aria-label="Next photo"
           >
             <span aria-hidden="true">›</span>
@@ -166,12 +162,12 @@ function FeedImageCarousel({ images = [], postId }) {
                 type="button"
                 key={`${postId}-dot-${index}`}
                 className={
-                  index === activeIndex ? 'is-active' : ''
+                  index === safeActiveIndex ? 'is-active' : ''
                 }
                 onClick={() => goTo(index)}
                 aria-label={`Show photo ${index + 1}`}
                 aria-current={
-                  index === activeIndex ? 'true' : undefined
+                  index === safeActiveIndex ? 'true' : undefined
                 }
               />
             ))}
@@ -194,13 +190,13 @@ function FeedPostCard({
   onDeletePost,
   onSessionExpired
 }) {
+  const toast = useToast();
   const [busyAction, setBusyAction] = useState('');
   const [textExpanded, setTextExpanded] = useState(false);
   const [commentText, setCommentText] = useState('');
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [localError, setLocalError] = useState('');
-  const [localStatus, setLocalStatus] = useState('');
+  const [pendingCommentDeleteId, setPendingCommentDeleteId] = useState(null);
 
   const comments = Array.isArray(post.comments)
     ? post.comments
@@ -252,8 +248,6 @@ function FeedPostCard({
     const action = post.isLiked ? 'unlike' : 'like';
 
     setBusyAction(action);
-    setLocalError('');
-    setLocalStatus('');
 
     try {
       const data = await requestPostUpdate(
@@ -273,7 +267,7 @@ function FeedPostCard({
       onPostUpdated(data.post);
 
     } catch (error) {
-      setLocalError(error.message);
+      toast.error('Like failed', error.message);
     } finally {
       setBusyAction('');
     }
@@ -295,8 +289,6 @@ function FeedPostCard({
     }
 
     setBusyAction('comment');
-    setLocalError('');
-    setLocalStatus('');
 
     try {
       const data = await requestPostUpdate(
@@ -322,9 +314,10 @@ function FeedPostCard({
       onPostUpdated(data.post);
       setCommentText('');
       setCommentsOpen(true);
+      toast.success('Comment added', 'Your comment has been posted.');
 
     } catch (error) {
-      setLocalError(error.message);
+      toast.error('Comment failed', error.message);
     } finally {
       setBusyAction('');
     }
@@ -335,13 +328,7 @@ function FeedPostCard({
   const handleDeleteComment = async (commentId) => {
     if (busyAction) return;
 
-    if (!window.confirm('Delete this comment?')) {
-      return;
-    }
-
     setBusyAction(`delete-comment-${commentId}`);
-    setLocalError('');
-    setLocalStatus('');
 
     try {
       const data = await requestPostUpdate(
@@ -359,10 +346,11 @@ function FeedPostCard({
       }
 
       onPostUpdated(data.post);
-      setLocalStatus('Comment deleted.');
+      setPendingCommentDeleteId(null);
+      toast.success('Comment deleted', 'The comment has been removed.');
 
     } catch (error) {
-      setLocalError(error.message);
+      toast.error('Comment deletion failed', error.message);
     } finally {
       setBusyAction('');
     }
@@ -418,16 +406,12 @@ function FeedPostCard({
         }
       }
 
-      setLocalStatus(
-        'School feed link copied. Recipients must sign in and belong to this school to view its posts.'
-      );
+      toast.success('Feed link copied', 'Recipients must belong to this school to view its posts.');
 
       setShareOpen(false);
 
     } catch {
-      setLocalError(
-        'Could not copy the link. Please try again.'
-      );
+      toast.error('Copy failed', 'Could not copy the feed link. Please try again.');
     }
   };
 
@@ -456,9 +440,7 @@ function FeedPostCard({
     const { url, text } = getShareDetails();
 
     if (!navigator.share) {
-      setLocalError(
-        'Native sharing is unavailable. Use WhatsApp or Copy link.'
-      );
+      toast.warning('Sharing unavailable', 'Use WhatsApp or copy the feed link instead.');
 
       return;
     }
@@ -474,9 +456,7 @@ function FeedPostCard({
 
     } catch (error) {
       if (error.name !== 'AbortError') {
-        setLocalError(
-          'Could not open the share menu.'
-        );
+        toast.error('Sharing failed', 'Could not open the share menu.');
       }
     }
   };
@@ -680,19 +660,6 @@ function FeedPostCard({
 
       {/* FEEDBACK */}
 
-      {(localStatus || localError) && (
-        <p
-          className={
-            localError
-              ? 'feed-post-error'
-              : 'feed-inline-status'
-          }
-          role="status"
-        >
-          {localError || localStatus}
-        </p>
-      )}
-
       {/* COMMENTS */}
 
       {commentsOpen && (
@@ -764,18 +731,24 @@ function FeedPostCard({
                     </div>
 
                     {canDeleteComment && (
-                      <button
-                        type="button"
-                        className="feed-comment-delete"
-                        onClick={() =>
-                          handleDeleteComment(comment._id)
-                        }
-                        disabled={Boolean(busyAction)}
-                        aria-label="Delete comment"
-                        title="Delete comment"
-                      >
-                        ×
-                      </button>
+                      pendingCommentDeleteId === comment._id ? (
+                        <div className="feed-confirm-actions" role="group" aria-label="Confirm comment deletion">
+                          <span>Delete this comment?</span>
+                          <button type="button" className="danger" onClick={() => handleDeleteComment(comment._id)} disabled={Boolean(busyAction)}>Delete</button>
+                          <button type="button" onClick={() => setPendingCommentDeleteId(null)} disabled={Boolean(busyAction)}>Cancel</button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="feed-comment-delete"
+                          onClick={() => setPendingCommentDeleteId(comment._id)}
+                          disabled={Boolean(busyAction)}
+                          aria-label="Delete comment"
+                          title="Delete comment"
+                        >
+                          ×
+                        </button>
+                      )
                     )}
 
                   </div>
@@ -836,6 +809,7 @@ function FeedPostCard({
 ===================================== */
 
 function Feed({ user, onSessionExpired }) {
+  const toast = useToast();
   const imageInputId = useId();
 
   const [posts, setPosts] = useState([]);
@@ -847,8 +821,8 @@ function Feed({ user, onSessionExpired }) {
 
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [pendingDeletePostId, setPendingDeletePostId] = useState(null);
+  const [deletingPost, setDeletingPost] = useState(false);
 
   const token = localStorage.getItem('educoreToken');
 
@@ -900,9 +874,10 @@ function Feed({ user, onSessionExpired }) {
     } catch (err) {
       if (
         err.name !== 'AbortError' &&
-        !signal.aborted
+        !signal.aborted &&
+        err.message !== 'Your session has expired. Please log in again.'
       ) {
-        setError(err.message);
+        toast.error('Feed could not be loaded', err.message);
       }
 
     } finally {
@@ -910,25 +885,27 @@ function Feed({ user, onSessionExpired }) {
         setLoading(false);
       }
     }
-  }, [token, onSessionExpired]);
+  }, [token, onSessionExpired, toast]);
 
   useEffect(() => {
     const controller = new AbortController();
+    const loadTimer = window.setTimeout(() => {
+      void loadFeed(controller.signal);
+    }, 0);
 
-    void loadFeed(controller.signal);
-
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(loadTimer);
+      controller.abort();
+    };
   }, [loadFeed]);
 
   /* CLEAN UP PREVIEW URLS */
 
   useEffect(() => {
+    const previewUrls = previewUrlsRef.current;
     return () => {
-      previewUrlsRef.current.forEach(url => {
-        URL.revokeObjectURL(url);
-      });
-
-      previewUrlsRef.current.clear();
+      previewUrls.forEach(url => URL.revokeObjectURL(url));
+      previewUrls.clear();
     };
   }, []);
 
@@ -950,9 +927,7 @@ function Feed({ user, onSessionExpired }) {
     );
 
     if (selectedImages.length + files.length > 5) {
-      setError(
-        'You can select a maximum of 5 images.'
-      );
+      toast.warning('Upload limit reached', 'You can select a maximum of 5 images.');
 
       event.target.value = '';
       return;
@@ -964,11 +939,7 @@ function Feed({ user, onSessionExpired }) {
     );
 
     if (validFiles.length !== files.length) {
-      setError(
-        'Only JPG, PNG and WEBP images up to 5MB are allowed.'
-      );
-    } else {
-      setError('');
+      toast.warning('Unsupported image', 'Only JPG, PNG and WEBP images up to 5MB are allowed.');
     }
 
     const newPreviews = validFiles.map(file => {
@@ -1017,25 +988,19 @@ function Feed({ user, onSessionExpired }) {
     event.preventDefault();
 
     if (!canPublish) {
-      setError(
-        'You are not authorized to publish feed posts.'
-      );
+      toast.error('Publishing unavailable', 'You are not authorized to publish feed posts.');
 
       return;
     }
 
     if (!content.trim() && selectedImages.length === 0) {
-      setError(
-        'Write something or select an image.'
-      );
+      toast.warning('Post is empty', 'Write something or select an image.');
 
       return;
     }
 
     try {
       setPublishing(true);
-      setError('');
-      setSuccess('');
 
       const formData = new FormData();
 
@@ -1084,12 +1049,12 @@ function Feed({ user, onSessionExpired }) {
       setContent('');
       clearImagePreviews();
 
-      setSuccess(
-        'Announcement published successfully!'
-      );
+      toast.success('Announcement published', 'Your school community can now see it.');
 
     } catch (err) {
-      setError(err.message);
+      if (err.message !== 'Your session has expired. Please log in again.') {
+        toast.error('Publishing failed', err.message);
+      }
 
     } finally {
       setPublishing(false);
@@ -1098,18 +1063,14 @@ function Feed({ user, onSessionExpired }) {
 
   /* DELETE POST */
 
-  const deletePost = async (postId) => {
-    if (
-      !window.confirm(
-        'Are you sure you want to delete this post?'
-      )
-    ) {
-      return;
-    }
+  const deletePost = postId => setPendingDeletePostId(postId);
 
+  const confirmDeletePost = async () => {
+    if (!pendingDeletePostId || deletingPost) return;
+    setDeletingPost(true);
     try {
       const response = await fetch(
-        `${API_URL}/${postId}`,
+        `${API_URL}/${pendingDeletePostId}`,
         {
           method: 'DELETE',
           headers: {
@@ -1131,16 +1092,16 @@ function Feed({ user, onSessionExpired }) {
         'Could not delete post.'
       );
 
-      setPosts(previous =>
-        previous.filter(post => post._id !== postId)
-      );
-
-      setSuccess(
-        data.message || 'Post deleted successfully!'
-      );
+      setPosts(previous => previous.filter(post => post._id !== pendingDeletePostId));
+      setPendingDeletePostId(null);
+      toast.success('Post deleted', data.message || 'The post has been removed.');
 
     } catch (err) {
-      setError(err.message);
+      if (err.message !== 'Your session has expired. Please log in again.') {
+        toast.error('Post deletion failed', err.message);
+      }
+    } finally {
+      setDeletingPost(false);
     }
   };
 
@@ -1317,20 +1278,6 @@ function Feed({ user, onSessionExpired }) {
         </div>
       )}
 
-      {/* FEEDBACK */}
-
-      {error && (
-        <p className="feed-error" role="alert">
-          {error}
-        </p>
-      )}
-
-      {success && (
-        <p className="feed-success" role="status">
-          {success}
-        </p>
-      )}
-
       {/* POSTS */}
 
       <div className="feed-posts">
@@ -1365,6 +1312,23 @@ function Feed({ user, onSessionExpired }) {
         )}
 
       </div>
+
+      {pendingDeletePostId && (
+        <div className="feed-confirm-backdrop" role="presentation" onMouseDown={event => {
+          if (event.target === event.currentTarget && !deletingPost) setPendingDeletePostId(null);
+        }}>
+          <section className="feed-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="legacy-feed-delete-title">
+            <h2 id="legacy-feed-delete-title">Delete this announcement?</h2>
+            <p>This action permanently removes the post and its comments.</p>
+            <div className="feed-confirm-actions">
+              <button type="button" onClick={() => setPendingDeletePostId(null)} disabled={deletingPost}>Cancel</button>
+              <button type="button" className="danger" onClick={confirmDeletePost} disabled={deletingPost}>
+                {deletingPost ? 'Deleting…' : 'Delete post'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
     </section>
   );

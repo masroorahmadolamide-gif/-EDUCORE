@@ -10,12 +10,9 @@ if (
 
 const app = require('./app');
 const connectDB = require('./config/db');
-const {
-  initializeEmailOutbox,
-  startEmailOutboxWorker
-} = require('./services/emailOutboxService');
 const User = require('./models/user');
 const School = require('./models/School');
+const SchoolRegistrationLock = require('./models/SchoolRegistrationLock');
 const bcrypt = require('bcryptjs');
 
 const safeErrorCode = error => (
@@ -44,12 +41,32 @@ const redactStartupDetails = value => {
 const PORT = process.env.PORT || 5000;
 let startupStage = 'initialization';
 
+const initializeSchoolRegistrationLock = async () => {
+  try {
+    await SchoolRegistrationLock.createCollection();
+  } catch (error) {
+    if (error.code !== 48 && error.codeName !== 'NamespaceExists') {
+      throw error;
+    }
+  }
+  await SchoolRegistrationLock.init();
+};
+
 const startServer = async () => {
   startupStage = 'MongoDB connection';
   await connectDB();
+  startupStage = 'school registration lock initialization';
+  await initializeSchoolRegistrationLock();
   startupStage = 'school status migration';
   await Promise.all([
-    School.updateMany(
+    School.collection.updateMany(
+      {
+        applicationStatus: { $exists: false },
+        isEmailVerified: false
+      },
+      { $set: { applicationStatus: 'Pending', isActive: false } }
+    ),
+    School.collection.updateMany(
       {
         applicationStatus: { $exists: false },
         isActive: { $ne: false },
@@ -57,32 +74,28 @@ const startServer = async () => {
       },
       { $set: { applicationStatus: 'Approved' } }
     ),
-    School.updateMany(
+    School.collection.updateMany(
       {
         applicationStatus: { $exists: false },
-        isActive: { $ne: false },
-        isEmailVerified: false
+        isActive: false,
+        isEmailVerified: { $ne: false }
       },
-      { $set: { applicationStatus: 'Pending' } }
-    ),
-    School.updateMany(
-      { applicationStatus: { $exists: false }, isActive: false },
       { $set: { applicationStatus: 'Suspended' } }
     ),
-    School.updateMany(
+    School.collection.updateMany(
+      {
+        subscriptionStatus: { $exists: false },
+        isEmailVerified: false
+      },
+      { $set: { subscriptionStatus: 'inactive' } }
+    ),
+    School.collection.updateMany(
       {
         subscriptionStatus: { $exists: false },
         isActive: { $ne: false },
         isEmailVerified: { $ne: false }
       },
       { $set: { subscriptionStatus: 'active' } }
-    ),
-    School.updateMany(
-      {
-        subscriptionStatus: { $exists: false },
-        $or: [{ isActive: false }, { isEmailVerified: false }]
-      },
-      { $set: { subscriptionStatus: 'inactive' } }
     )
   ]);
   startupStage = 'Super Admin environment validation';
@@ -116,17 +129,11 @@ const startServer = async () => {
         email,
         password: await bcrypt.hash(password, 12),
         role: 'super_admin',
-        isEmailVerified: true,
         isActive: true
       });
       console.log('EDUCORE Super Admin owner account initialized.');
     }
   }
-  startupStage = 'email outbox initialization';
-  await initializeEmailOutbox();
-  startupStage = 'email outbox worker startup';
-  startEmailOutboxWorker();
-
   startupStage = 'HTTP listener binding';
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`EDUCORE server running on port ${PORT}`);

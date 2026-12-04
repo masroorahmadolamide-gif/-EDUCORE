@@ -6,25 +6,23 @@ import SchoolRegister from './SchoolRegister';
 import SchoolAdminDashboard from './SchoolAdminDashboard';
 import TeacherDashboard from './TeacherDashboard';
 import StudentDashboard from './StudentDashboard';
-import EmailVerification from './EmailVerification';
 import API_BASE_URL, { fetchWithTimeout } from './api';
 import OwnerPortal from './OwnerPortal';
 import { Route, Routes } from 'react-router-dom';
+import './SchoolRegister.css';
 import './App.css';
+import useToast from './useToast';
 
 const AUTHORIZED_ROLES = new Set(['student', 'teacher', 'school_admin']);
 const AUTH_API_URL = `${API_BASE_URL}/auth`;
 
 function MainApp() {
+  const toast = useToast();
   const [user, setUser] = useState(null);
   const [page, setPage] = useState('auth');
   const [isRestoringSession, setIsRestoringSession] = useState(true);
-  const [sessionMessage, setSessionMessage] = useState('');
   const [sessionRestoreError, setSessionRestoreError] = useState('');
   const [restoreAttempt, setRestoreAttempt] = useState(0);
-  const [verificationToken, setVerificationToken] = useState(
-    () => new URLSearchParams(window.location.hash.slice(1)).get('verify-email')
-  );
 
   useEffect(() => {
     let active = true;
@@ -49,9 +47,10 @@ function MainApp() {
             localStorage.removeItem('educoreToken');
             localStorage.removeItem('educoreUser');
             if (active) {
-              setSessionMessage(
+              toast.warning(
+                response.status === 401 ? 'Session expired' : 'Access unavailable',
                 response.status === 401
-                  ? 'Your session expired. Please log in again.'
+                  ? 'Please sign in again.'
                   : data.message || 'This account is not authorized to access EDUCORE.'
               );
             }
@@ -65,7 +64,7 @@ function MainApp() {
           localStorage.removeItem('educoreToken');
           localStorage.removeItem('educoreUser');
           if (active) {
-            setSessionMessage('This account role is not authorized to access EDUCORE.');
+            toast.error('Access denied', 'This account role is not authorized to access EDUCORE.');
           }
           return;
         }
@@ -90,22 +89,21 @@ function MainApp() {
     return () => {
       active = false;
     };
-  }, [restoreAttempt]);
+  }, [restoreAttempt, toast]);
 
   const handleLogin = useCallback((authenticatedUser) => {
     if (!AUTHORIZED_ROLES.has(authenticatedUser?.role)) {
       localStorage.removeItem('educoreToken');
       localStorage.removeItem('educoreUser');
-      setSessionMessage('This account role is not authorized to access EDUCORE.');
+      toast.error('Access denied', 'This account role is not authorized to access EDUCORE.');
       setPage('auth');
       return;
     }
 
     setUser(authenticatedUser);
-    setSessionMessage('');
     setSessionRestoreError('');
     setPage('auth');
-  }, []);
+  }, [toast]);
 
   const clearSession = useCallback((message = '') => {
     localStorage.removeItem('educoreToken');
@@ -113,8 +111,8 @@ function MainApp() {
     setUser(null);
     setPage('auth');
     setSessionRestoreError('');
-    setSessionMessage(message);
-  }, []);
+    if (message) toast.warning('Session ended', message);
+  }, [toast]);
 
   const handleLogout = useCallback(async () => {
     const token = localStorage.getItem('educoreToken');
@@ -136,37 +134,18 @@ function MainApp() {
       logoutMessage = 'You signed out on this device, but the server could not revoke the session. It remains valid until it expires.';
     }
 
-    clearSession(logoutMessage);
-  }, [clearSession]);
+    if (logoutMessage) {
+      clearSession(logoutMessage);
+    } else {
+      clearSession();
+      toast.success('Signed out', 'Your session has ended.');
+    }
+  }, [clearSession, toast]);
 
   const handleSessionExpired = useCallback(() => {
-    clearSession('Your session expired. Please log in again.');
-  }, [clearSession]);
-
-  const handleVerificationComplete = useCallback((verified, registrationComplete) => {
-    window.history.replaceState(
-      null,
-      '',
-      `${window.location.pathname}${window.location.search}`
-    );
-    setVerificationToken(null);
-    clearSession(
-      verified
-        ? registrationComplete
-          ? 'Email verified. You can now sign in.'
-          : 'This email is verified. Complete the other required verification before signing in.'
-        : ''
-    );
-  }, [clearSession]);
-
-  if (verificationToken) {
-    return (
-      <EmailVerification
-        token={verificationToken}
-        onComplete={handleVerificationComplete}
-      />
-    );
-  }
+    clearSession();
+    toast.warning('Session expired', 'Please sign in again.');
+  }, [clearSession, toast]);
 
   if (isRestoringSession) {
     return (
@@ -216,7 +195,6 @@ function MainApp() {
       <Auth
         onLogin={handleLogin}
         onSchoolRegister={() => setPage('school')}
-        sessionMessage={sessionMessage}
       />
     );
   }
@@ -237,24 +215,29 @@ function MainApp() {
   if (
     schoolApplicationStatus === 'Approved' &&
     subscriptionStatus &&
-    subscriptionStatus !== 'active'
+    subscriptionStatus !== 'active' &&
+    user.role !== 'school_admin'
   ) {
     return (
-      <main className="app-session-error" role="alert">
-        <h1>{subscriptionStatus === 'expired' ? 'Subscription expired' : 'Subscription not active'}</h1>
+      <main className="school-register-page" role="alert">
+        <section className="school-register-card school-register-pending-card">
+          <img className="school-register-logo" src="/educore-logo.jpg" alt="EDUCORE" />
+          <span className="school-register-eyebrow">SUBSCRIPTION UNAVAILABLE</span>
+          <h1>{subscriptionStatus === 'expired' ? 'Subscription expired' : 'Subscription not active'}</h1>
         {user?.schoolInfo?.subscriptionExpiresAt && (
-          <p>Expiry date: {new Date(user.schoolInfo.subscriptionExpiresAt).toLocaleString()}</p>
+            <p className="school-register-helper">Expiry date: {new Date(user.schoolInfo.subscriptionExpiresAt).toLocaleString()}</p>
         )}
-        <p>Contact EDUCORE Business to renew your school subscription.</p>
-        <a
-          className="auth-submit-button"
-          href="https://wa.me/2348068928615?text=Hello%20EDUCORE%2C%20we%20would%20like%20to%20renew%20our%20school%20subscription."
-          target="_blank"
-          rel="noreferrer"
-        >
-          Contact EDUCORE on WhatsApp
-        </a>
-        <button type="button" onClick={handleLogout}>Sign out</button>
+          <p className="school-register-subtitle">Contact EDUCORE Business to renew your school subscription.</p>
+          <a
+            className="school-register-primary"
+            href="https://wa.me/2348068928615?text=Hello%20EDUCORE%2C%20we%20would%20like%20to%20renew%20our%20school%20subscription."
+            target="_blank"
+            rel="noreferrer"
+          >
+            Contact EDUCORE on WhatsApp
+          </a>
+          <button type="button" className="school-register-secondary" onClick={handleLogout}>Sign out</button>
+        </section>
       </main>
     );
   }

@@ -7,14 +7,6 @@ const SchoolInvitation = require('../models/SchoolInvitation');
 const AuthSession = require('../models/AuthSession');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const {
-  isEmailConfigured
-} = require('../services/emailService');
-const {
-  isEmailOutboxEncryptionConfigured,
-  queuePendingRegistrationEmails,
-  queueUserVerificationEmail
-} = require('../services/emailOutboxService');
 
 const AUTHORIZED_ROLES = ['student', 'teacher', 'school_admin'];
 
@@ -52,61 +44,6 @@ const getAuthUser = (user, schoolInfo = null) => ({
   canPostToFeed: user.canPostToFeed,
   schoolInfo
 });
-
-const verificationTokenMatch = (tokenHash, now) => ({
-  $or: [
-    {
-      emailVerificationTokenHash: tokenHash,
-      emailVerificationExpiresAt: { $gt: now }
-    },
-    {
-      emailVerificationTokens: {
-        $elemMatch: {
-          tokenHash,
-          expiresAt: { $gt: now },
-          usedAt: null
-        }
-      }
-    }
-  ]
-});
-
-const usedVerificationTokenMatch = (tokenHash, now) => ({
-  emailVerificationTokens: {
-    $elemMatch: {
-      tokenHash,
-      expiresAt: { $gt: now },
-      usedAt: { $ne: null }
-    }
-  }
-});
-
-const markVerificationTokensUsed = (account, now) => {
-  const tokens = Array.isArray(account.emailVerificationTokens)
-    ? [...account.emailVerificationTokens]
-    : [];
-  if (
-    account.emailVerificationTokenHash &&
-    account.emailVerificationExpiresAt &&
-    new Date(account.emailVerificationExpiresAt) > now &&
-    !tokens.some(item =>
-      item.tokenHash === account.emailVerificationTokenHash
-    )
-  ) {
-    tokens.push({
-      tokenHash: account.emailVerificationTokenHash,
-      expiresAt: account.emailVerificationExpiresAt,
-      usedAt: null
-    });
-  }
-
-  for (const token of tokens) {
-    token.usedAt = now;
-  }
-  account.emailVerificationTokens = tokens;
-  account.emailVerificationTokenHash = null;
-  account.emailVerificationExpiresAt = null;
-};
 
 // Generate JWT token
 const generateToken = async (user) => {
@@ -181,13 +118,6 @@ exports.register = async (req, res) => {
       });
     }
 
-    if (!isEmailConfigured() || !isEmailOutboxEncryptionConfigured()) {
-      return res.status(503).json({
-        success: false,
-        message: 'Teacher registration is temporarily unavailable because verification email delivery is not configured.'
-      });
-    }
-
     const normalizedEmail = email.trim().toLowerCase();
     const normalizedName = fullName.trim();
     const normalizedCode = invitationCode.trim().toUpperCase();
@@ -210,6 +140,7 @@ exports.register = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 12);
 
+    let createdUser;
     session = await mongoose.startSession();
     await session.withTransaction(async () => {
       const existingUser = await User.findOne({
@@ -261,23 +192,19 @@ exports.register = async (req, res) => {
           email: normalizedEmail,
           password: hashedPassword,
           role,
-          school: school._id,
-          isEmailVerified: false
+          school: school._id
         }],
         { session }
       );
-
-      await queueUserVerificationEmail({
-        user: createdUsers[0],
-        school,
-        session
-      });
+      createdUser = createdUsers[0];
     });
 
-    return res.status(202).json({
+    const token = await generateToken(createdUser);
+    return res.status(201).json({
       success: true,
-      pending: true,
-      message: 'Teacher account created. Verification email delivery is queued.'
+      message: 'Teacher account created successfully.',
+      token,
+      user: getAuthUser(createdUser)
     });
 
   } catch (error) {
@@ -341,7 +268,7 @@ exports.login = async (req, res) => {
       school = await School.findOne({
         schoolCode: schoolCode.trim().toUpperCase(),
         isActive: true
-      }).select('schoolName schoolCode email phone address isActive isEmailVerified applicationStatus subscriptionStatus subscriptionExpiresAt');
+      }).select('schoolName schoolCode email phone address isActive applicationStatus subscriptionStatus subscriptionExpiresAt');
       if (!school) {
         return res.status(401).json({
           success: false,
@@ -374,7 +301,7 @@ exports.login = async (req, res) => {
         school = await School.findOne({
           schoolCode: schoolCode.trim().toUpperCase(),
           isActive: true
-        }).select('schoolName schoolCode email phone address isActive isEmailVerified applicationStatus subscriptionStatus subscriptionExpiresAt');
+        }).select('schoolName schoolCode email phone address isActive applicationStatus subscriptionStatus subscriptionExpiresAt');
         if (!school) {
           return res.status(401).json({
             success: false,
@@ -459,13 +386,6 @@ exports.login = async (req, res) => {
       });
     }
 
-    if (!user.isEmailVerified) {
-      return res.status(403).json({
-        success: false,
-        message: 'Verify your email address before signing in.'
-      });
-    }
-
     if (
       user.role !== loginType ||
       (['student', 'teacher'].includes(loginType) &&
@@ -489,7 +409,7 @@ exports.login = async (req, res) => {
         user.school && mongoose.Types.ObjectId.isValid(user.school);
       school = schoolIdIsValid
         ? await School.findById(user.school)
-          .select('schoolName schoolCode email phone address isActive isEmailVerified applicationStatus subscriptionStatus subscriptionExpiresAt')
+          .select('schoolName schoolCode email phone address isActive applicationStatus subscriptionStatus subscriptionExpiresAt')
         : null;
     }
 
@@ -563,7 +483,7 @@ exports.currentUser = async (req, res) => {
     const schoolIdIsValid =
       user.school && mongoose.Types.ObjectId.isValid(user.school);
     const school = schoolIdIsValid
-      ? await School.findById(user.school).select('schoolName schoolCode email phone address isEmailVerified applicationStatus subscriptionStatus subscriptionExpiresAt')
+      ? await School.findById(user.school).select('schoolName schoolCode email phone address applicationStatus subscriptionStatus subscriptionExpiresAt')
       : null;
 
     if (user.role === 'school_admin' && !school) {
@@ -610,223 +530,3 @@ exports.logout = async (req, res) => {
   }
 };
 
-exports.verifyEmail = async (req, res) => {
-  try {
-    const { token } = req.body;
-    if (typeof token !== 'string' || !token) {
-      return res.status(400).json({
-        success: false,
-        message: 'A valid verification link is required.'
-      });
-    }
-
-    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-    const now = new Date();
-    const session = await mongoose.startSession();
-    let result;
-
-    try {
-      await session.withTransaction(async () => {
-        const user = await User.findOne({
-          ...verificationTokenMatch(tokenHash, now)
-        }).session(session);
-
-        if (user) {
-          user.isEmailVerified = true;
-          markVerificationTokensUsed(user, now);
-          await user.save({ session });
-
-          let registrationComplete = true;
-          if (user.role === 'school_admin') {
-            const school = await School.findOne({
-              email: user.email,
-              ...verificationTokenMatch(tokenHash, now)
-            }).session(session);
-            if (school) {
-              school.isEmailVerified = true;
-              markVerificationTokensUsed(school, now);
-              await school.save({ session });
-            }
-
-            const linkedSchool = await School.findById(user.school).session(session);
-            registrationComplete = Boolean(
-              linkedSchool?.isEmailVerified && user.isEmailVerified
-            );
-          }
-          result = { kind: 'account', registrationComplete };
-          return;
-        }
-
-        const previouslyVerifiedUser = await User.findOne({
-          isEmailVerified: true,
-          ...usedVerificationTokenMatch(tokenHash, now)
-        }).session(session);
-        if (previouslyVerifiedUser) {
-          const linkedSchool = previouslyVerifiedUser.role === 'school_admin'
-            ? await School.findById(previouslyVerifiedUser.school).session(session)
-            : null;
-          result = {
-            kind: 'already',
-            registrationComplete: previouslyVerifiedUser.role !== 'school_admin' ||
-              Boolean(linkedSchool?.isEmailVerified)
-          };
-          return;
-        }
-
-        const school = await School.findOne(
-          verificationTokenMatch(tokenHash, now)
-        ).session(session);
-        if (school) {
-          school.isEmailVerified = true;
-          markVerificationTokensUsed(school, now);
-          await school.save({ session });
-          const admin = await User.findOne({
-            school: school._id,
-            role: 'school_admin'
-          }).session(session);
-          result = {
-            kind: 'school',
-            registrationComplete: Boolean(admin?.isEmailVerified)
-          };
-          return;
-        }
-
-        const previouslyVerifiedSchool = await School.findOne({
-          isEmailVerified: true,
-          ...usedVerificationTokenMatch(tokenHash, now)
-        }).session(session);
-        if (previouslyVerifiedSchool) {
-          const admin = await User.findOne({
-            school: previouslyVerifiedSchool._id,
-            role: 'school_admin'
-          }).session(session);
-          result = {
-            kind: 'already',
-            registrationComplete: Boolean(admin?.isEmailVerified)
-          };
-        } else {
-          result = { kind: 'invalid', registrationComplete: false };
-        }
-      });
-    } finally {
-      await session.endSession();
-    }
-
-    if (result?.kind === 'account' || result?.kind === 'school') {
-      return res.status(200).json({
-        success: true,
-        registrationComplete: result.registrationComplete,
-        message: result.kind === 'account'
-          ? 'Your account email has been verified.'
-          : 'Your school email has been verified.'
-      });
-    }
-
-    if (result?.kind === 'already') {
-      return res.status(200).json({
-        success: true,
-        registrationComplete: result.registrationComplete,
-        message: 'This email address has already been verified.'
-      });
-    }
-
-    return res.status(400).json({
-      success: false,
-      message: 'This verification link is invalid or has expired.'
-    });
-  } catch (error) {
-    console.error('Email verification failed.', {
-      errorCode: safeErrorCode(error, 'EMAIL_VERIFICATION_FAILED')
-    });
-    return res.status(500).json({
-      success: false,
-      message: 'Could not verify this email address.'
-    });
-  }
-};
-
-exports.resendVerification = async (req, res) => {
-  try {
-    const email = typeof req.body.email === 'string'
-      ? req.body.email.trim().toLowerCase()
-      : '';
-    const genericMessage =
-      'If a pending registration matches that address, verification email delivery has been queued or retried.';
-
-    if (!email || !email.includes('@')) {
-      return res.status(200).json({ success: true, message: genericMessage });
-    }
-
-    if (!isEmailConfigured() || !isEmailOutboxEncryptionConfigured()) {
-      return res.status(503).json({
-        success: false,
-        message: 'Email verification is temporarily unavailable.'
-      });
-    }
-
-    const user = await User.findOne({
-      email,
-      role: { $in: ['school_admin', 'teacher'] }
-    });
-
-    if (!user) {
-      return res.status(200).json({ success: true, message: genericMessage });
-    }
-
-    const school = await School.findById(user.school);
-    if (
-      !school ||
-      !school.isActive ||
-      (user.isEmailVerified &&
-        (user.role === 'teacher' || school.isEmailVerified))
-    ) {
-      return res.status(200).json({ success: true, message: genericMessage });
-    }
-
-    const session = await mongoose.startSession();
-    try {
-      await session.withTransaction(async () => {
-        const currentUser = await User.findById(user._id).session(session);
-        const currentSchool = currentUser?.school
-          ? await School.findById(currentUser.school).session(session)
-          : null;
-        if (
-          currentUser &&
-          currentSchool &&
-          currentSchool.isActive
-        ) {
-          if (currentUser.role === 'teacher') {
-            await queueUserVerificationEmail({
-              user: currentUser,
-              school: currentSchool,
-              session,
-              forceResend: true
-            });
-          } else if (
-            currentUser.role === 'school_admin' &&
-            !(currentUser.isEmailVerified && currentSchool.isEmailVerified)
-          ) {
-            await queuePendingRegistrationEmails({
-              user: currentUser,
-              school: currentSchool,
-              session,
-              forceResend: true
-            });
-          }
-        }
-      });
-    } finally {
-      await session.endSession();
-    }
-
-    return res.status(202).json({ success: true, message: genericMessage });
-  } catch (error) {
-    console.error('Verification resend failed.', {
-      errorCode: safeErrorCode(error, 'VERIFICATION_RESEND_FAILED')
-    });
-    return res.status(500).json({
-      success: false,
-      message: 'Could not send verification instructions.'
-    });
-  }
-};

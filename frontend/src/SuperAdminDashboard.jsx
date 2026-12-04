@@ -16,6 +16,7 @@ import {
   X
 } from 'lucide-react';
 import API_BASE_URL, { fetchWithTimeout } from './api';
+import useToast from './useToast';
 import './superAdminDashboard.css';
 
 const ADMIN_URL = `${API_BASE_URL}/admin`;
@@ -82,6 +83,7 @@ function SchoolTable({
 }
 
 function SuperAdminDashboard({ user, onLogout, onSessionExpired }) {
+  const toast = useToast();
   const [schools, setSchools] = useState([]);
   const [users, setUsers] = useState([]);
   const [codes, setCodes] = useState([]);
@@ -89,13 +91,12 @@ function SuperAdminDashboard({ user, onLogout, onSessionExpired }) {
   const [overview, setOverview] = useState(null);
   const [durationDays, setDurationDays] = useState('30');
   const [customDuration, setCustomDuration] = useState('');
+  const [redeemSchoolId, setRedeemSchoolId] = useState('');
   const [generatedCode, setGeneratedCode] = useState('');
   const [subscriptionSchool, setSubscriptionSchool] = useState(null);
   const [subscriptionExpiryInput, setSubscriptionExpiryInput] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
 
   const request = useCallback(async (path, options = {}) => {
     const response = await fetchWithTimeout(`${ADMIN_URL}${path}`, {
@@ -143,15 +144,14 @@ function SuperAdminDashboard({ user, onLogout, onSessionExpired }) {
 
   const load = useCallback(async () => {
     setRefreshing(true);
-    setError('');
     try {
       applyData(await fetchAll());
     } catch (loadError) {
-      setError(loadError.message);
+      toast.error('Data could not be refreshed', loadError.message);
     } finally {
       setRefreshing(false);
     }
-  }, [fetchAll]);
+  }, [fetchAll, toast]);
 
   useEffect(() => {
     let active = true;
@@ -160,24 +160,22 @@ function SuperAdminDashboard({ user, onLogout, onSessionExpired }) {
         if (active) applyData(data);
       })
       .catch(loadError => {
-        if (active) setError(loadError.message);
+        if (active) toast.error('Platform data unavailable', loadError.message);
       })
       .finally(() => {
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, [fetchAll]);
+  }, [fetchAll, toast]);
 
   const mutate = async (path, method, body, successMessage) => {
-    setError('');
-    setMessage('');
     try {
       const result = await request(path, { method, body: JSON.stringify(body) });
-      setMessage(result.message || successMessage);
+      if (successMessage) toast.success(result.message || successMessage);
       await load(false);
       return result;
     } catch (actionError) {
-      setError(actionError.message);
+      toast.error('Action failed', actionError.message);
       return null;
     }
   };
@@ -224,8 +222,6 @@ function SuperAdminDashboard({ user, onLogout, onSessionExpired }) {
 
   const generateCode = async event => {
     event.preventDefault();
-    setError('');
-    setMessage('');
     setGeneratedCode('');
     const duration = durationDays === 'custom'
       ? Number(customDuration)
@@ -233,21 +229,21 @@ function SuperAdminDashboard({ user, onLogout, onSessionExpired }) {
     const result = await mutate(
       '/redeem-codes',
       'POST',
-      { durationDays: duration },
-      'Redeem code generated.'
+      { durationDays: duration, schoolId: redeemSchoolId },
+      ''
     );
     if (result?.code) {
       setGeneratedCode(result.code);
-      setMessage('Code generated. Copy and save it now; the plaintext will not be stored.');
+      toast.success('Redeem code generated', 'Copy and save it now; the code is not stored in plaintext.');
     }
   };
 
   const copyCode = async () => {
     try {
       await navigator.clipboard.writeText(generatedCode);
-      setMessage('Redeem code copied.');
+      toast.success('Redeem code copied', 'Share it only with the assigned school.');
     } catch {
-      setError('Clipboard access failed. Select and copy the code manually.');
+      toast.error('Copy failed', 'Select and copy the code manually.');
     }
   };
 
@@ -268,6 +264,7 @@ function SuperAdminDashboard({ user, onLogout, onSessionExpired }) {
   const expiredSubscriptions = overview?.subscriptions?.expired || 0;
   const unusedCodes = codes.filter(item => item.status === 'unused').length;
   const redeemedCodes = codes.filter(item => item.status === 'redeemed').length;
+  const approvedSchools = schools.filter(item => item.applicationStatus === 'Approved');
 
   if (loading) {
     return <main className="super-loading-page"><span className="owner-spinner" /> Loading platform data…</main>;
@@ -300,9 +297,6 @@ function SuperAdminDashboard({ user, onLogout, onSessionExpired }) {
           <div><p>PLATFORM OVERVIEW</p><h1>Good to see you, {user.fullName?.split(' ')[0] || 'Owner'}</h1><span>Manage schools, access and subscription activity.</span></div>
           <button type="button" className="refresh-button" disabled={refreshing} onClick={() => void load(false)}>{refreshing ? 'Refreshing…' : 'Refresh data'} <ArrowUpRight size={15} /></button>
         </header>
-
-        {error && <div className="super-alert error" role="alert">{error}</div>}
-        {message && <div className="super-alert success" role="status">{message}</div>}
 
         <section id="overview" className="overview-grid" aria-label="Platform statistics">
           <div className="overview-stat"><span>Total schools</span><strong>{overview?.schools?.total ?? schools.length}</strong><small>All registered applications</small></div>
@@ -375,6 +369,21 @@ function SuperAdminDashboard({ user, onLogout, onSessionExpired }) {
         <section id="codes" className="super-section">
           <div className="super-section-heading"><div><p>MANUAL SUBSCRIPTION ACTIVATION</p><h2>Redeem codes</h2></div></div>
           <form className="code-generator" onSubmit={generateCode}>
+            <label htmlFor="redeem-school">Assign to approved school</label>
+            <select
+              id="redeem-school"
+              value={redeemSchoolId}
+              onChange={event => setRedeemSchoolId(event.target.value)}
+              required
+            >
+              <option value="">Choose a school</option>
+              {approvedSchools.map(school => (
+                <option key={school._id} value={school._id}>
+                  {school.schoolName} ({school.schoolCode})
+                </option>
+              ))}
+              
+            </select>
             <label htmlFor="duration">Subscription duration</label>
             <select id="duration" value={durationDays} onChange={event => setDurationDays(event.target.value)}>
               <option value="30">1 month</option><option value="60">2 months</option>
@@ -382,14 +391,15 @@ function SuperAdminDashboard({ user, onLogout, onSessionExpired }) {
               <option value="360">12 months</option><option value="custom">Custom duration</option>
             </select>
             {durationDays === 'custom' && <input aria-label="Custom duration in days" type="number" min="1" max="3650" value={customDuration} onChange={event => setCustomDuration(event.target.value)} placeholder="Days" required />}
-            <button type="submit">Generate secure code</button>
+            <button type="submit" disabled={!approvedSchools.length}>Generate secure code</button>
           </form>
           {generatedCode && <div className="generated-code"><div><span>New redeem code</span><strong>{generatedCode}</strong></div><button type="button" onClick={copyCode}><Copy size={15} /> Copy code</button></div>}
           <div className="code-summary"><span>{unusedCodes} unused</span><span>{redeemedCodes} redeemed</span><span>{codes.length} codes total</span></div>
           {codes.length ? (
             <div className="super-table-scroll"><table className="super-table">
-              <thead><tr><th>Duration</th><th>Status</th><th>Issued</th><th>Redeemed by</th><th>Expires</th><th>Action</th></tr></thead>
+              <thead><tr><th>School</th><th>Duration</th><th>Status</th><th>Issued</th><th>Redeemed by</th><th>Expires</th><th>Action</th></tr></thead>
               <tbody>{codes.map(code => <tr key={code._id}>
+                <td><strong>{code.school?.schoolName || 'Unassigned legacy code'}</strong><small>{code.school?.schoolCode || 'Not redeemable'}</small></td>
                 <td><strong>{code.durationDays} days</strong></td>
                 <td><span className={`status-pill status-${code.status}`}>{code.status}</span></td>
                 <td>{code.createdBy?.fullName || 'Owner'}<small>{formatDate(code.createdAt)}</small></td>

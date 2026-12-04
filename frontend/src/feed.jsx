@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import API_BASE_URL from './api';
+import useToast from './useToast';
 import './feed.css';
 
 const API_URL = `${API_BASE_URL}/feed`;
@@ -322,12 +323,13 @@ function PostCard({
   onDelete,
   onSessionExpired
 }) {
+  const toast = useToast();
   const [comment, setComment] = useState('');
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [pendingCommentDeleteId, setPendingCommentDeleteId] = useState(null);
 
   const comments = Array.isArray(post.comments) ? post.comments : [];
   const currentUserId = String(user?.id || user?._id || '');
@@ -346,14 +348,13 @@ function PostCard({
     if (busy) return;
 
     setBusy(true);
-    setMessage('');
 
     try {
       await updatePost(`${API_URL}/${post._id}/like`, {
         method: post.isLiked ? 'DELETE' : 'PUT'
       });
     } catch (error) {
-      setMessage(error.message);
+      toast.error('Like failed', error.message);
     } finally {
       setBusy(false);
     }
@@ -366,7 +367,6 @@ function PostCard({
     if (!cleanComment || busy) return;
 
     setBusy(true);
-    setMessage('');
 
     try {
       await updatePost(`${API_URL}/${post._id}/comments`, {
@@ -377,26 +377,28 @@ function PostCard({
 
       setComment('');
       setCommentsOpen(true);
+      toast.success('Comment added', 'Your comment has been posted.');
     } catch (error) {
-      setMessage(error.message);
+      toast.error('Comment failed', error.message);
     } finally {
       setBusy(false);
     }
   };
 
   const handleDeleteComment = async commentId => {
-    if (busy || !window.confirm('Delete this comment?')) return;
+    if (busy) return;
 
     setBusy(true);
-    setMessage('');
 
     try {
       await updatePost(
         `${API_URL}/${post._id}/comments/${commentId}`,
         { method: 'DELETE' }
       );
+      setPendingCommentDeleteId(null);
+      toast.success('Comment deleted', 'The comment has been removed.');
     } catch (error) {
-      setMessage(error.message);
+      toast.error('Comment deletion failed', error.message);
     } finally {
       setBusy(false);
     }
@@ -409,10 +411,10 @@ function PostCard({
       const url = `${window.location.origin}${window.location.pathname}#school-feed`;
 
       await navigator.clipboard.writeText(url);
-      setMessage('Feed link copied. Recipients must sign in to view school posts.');
+      toast.success('Feed link copied', 'Recipients must sign in to view school posts.');
       setShareOpen(false);
     } catch {
-      setMessage('Could not copy the link.');
+      toast.error('Copy failed', 'Could not copy the feed link.');
     }
   };
 
@@ -430,7 +432,7 @@ function PostCard({
 
   const shareNative = async () => {
     if (!navigator.share) {
-      setMessage('Native sharing is unavailable on this device.');
+      toast.warning('Sharing unavailable', 'Use WhatsApp or copy the feed link instead.');
       return;
     }
 
@@ -443,7 +445,7 @@ function PostCard({
       setShareOpen(false);
     } catch (error) {
       if (error.name !== 'AbortError') {
-        setMessage('Could not open the share menu.');
+        toast.error('Sharing failed', 'Could not open the share menu.');
       }
     }
   };
@@ -547,10 +549,6 @@ function PostCard({
         </div>
       )}
 
-      {message && (
-        <p className="new-feed-message" role="status">{message}</p>
-      )}
-
       {commentsOpen && (
         <section className="new-feed-comments">
           {comments.length === 0 ? (
@@ -578,14 +576,22 @@ function PostCard({
                   </div>
 
                   {canDelete && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteComment(item._id)}
-                      disabled={busy}
-                      aria-label="Delete comment"
-                    >
-                      ×
-                    </button>
+                    pendingCommentDeleteId === item._id ? (
+                      <div className="feed-confirm-actions" role="group" aria-label="Confirm comment deletion">
+                        <span>Delete this comment?</span>
+                        <button type="button" onClick={() => handleDeleteComment(item._id)} disabled={busy}>Delete</button>
+                        <button type="button" onClick={() => setPendingCommentDeleteId(null)} disabled={busy}>Cancel</button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setPendingCommentDeleteId(item._id)}
+                        disabled={busy}
+                        aria-label="Delete comment"
+                      >
+                        ×
+                      </button>
+                    )
                   )}
                 </div>
               );
@@ -610,6 +616,7 @@ function PostCard({
 }
 
 function Feed({ user, onSessionExpired }) {
+  const toast = useToast();
   const imageInputId = useId();
   const previewUrls = useRef([]);
 
@@ -620,8 +627,8 @@ function Feed({ user, onSessionExpired }) {
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
   const [processingImages, setProcessingImages] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [pendingDeletePostId, setPendingDeletePostId] = useState(null);
+  const [deletingPost, setDeletingPost] = useState(false);
 
   const canPublish =
     user?.role === 'school_admin' ||
@@ -656,7 +663,9 @@ function Feed({ user, onSessionExpired }) {
 
         setPosts(data.posts);
       } catch (err) {
-        if (err.name !== 'AbortError') setError(err.message);
+        if (err.name !== 'AbortError' && err.message !== 'Session expired. Please log in again.') {
+          toast.error('Feed could not be loaded', err.message);
+        }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -665,7 +674,7 @@ function Feed({ user, onSessionExpired }) {
     loadFeed();
 
     return () => controller.abort();
-  }, [onSessionExpired]);
+  }, [onSessionExpired, toast]);
 
   useEffect(() => {
     return () => {
@@ -687,7 +696,7 @@ function Feed({ user, onSessionExpired }) {
     if (chosen.length === 0) return;
 
     if (images.length + chosen.length > 5) {
-      setError('You can upload a maximum of 5 images.');
+      toast.warning('Upload limit reached', 'You can upload a maximum of 5 images.');
       return;
     }
 
@@ -697,12 +706,11 @@ function Feed({ user, onSessionExpired }) {
     );
 
     if (!valid) {
-      setError('Use JPG, PNG or WEBP images up to 5MB each.');
+      toast.warning('Unsupported image', 'Use JPG, PNG or WEBP images up to 5MB each.');
       return;
     }
 
     setProcessingImages(true);
-    setError('');
 
     try {
       const compressedImages = [];
@@ -715,7 +723,7 @@ function Feed({ user, onSessionExpired }) {
       setImages(previous => [...previous, ...compressedImages]);
       setPreviews(previous => [...previous, ...urls]);
     } catch (compressionError) {
-      setError(compressionError.message || 'Could not prepare the selected images.');
+      toast.error('Image preparation failed', compressionError.message || 'Could not prepare the selected images.');
     } finally {
       setProcessingImages(false);
     }
@@ -735,18 +743,16 @@ function Feed({ user, onSessionExpired }) {
     event.preventDefault();
 
     if (!canPublish) {
-      setError('You are not allowed to publish posts.');
+      toast.error('Publishing unavailable', 'Your account cannot publish feed posts.');
       return;
     }
 
     if (!content.trim() && images.length === 0) {
-      setError('Write something or add a photo first.');
+      toast.warning('Post is empty', 'Write something or add a photo first.');
       return;
     }
 
     setPublishing(true);
-    setError('');
-    setSuccess('');
 
     try {
       const formData = new FormData();
@@ -766,9 +772,9 @@ function Feed({ user, onSessionExpired }) {
       setPosts(previous => [data.post, ...previous]);
       setContent('');
       clearImages();
-      setSuccess('Your announcement has been published!');
+      toast.success('Announcement published', 'Your school community can now see it.');
     } catch (err) {
-      setError(err.message);
+      toast.error('Publishing failed', err.message);
     } finally {
       setPublishing(false);
     }
@@ -782,22 +788,23 @@ function Feed({ user, onSessionExpired }) {
     );
   };
 
-  const deletePost = async postId => {
-    if (!window.confirm('Are you sure you want to delete this post?')) {
-      return;
-    }
+  const deletePost = postId => setPendingDeletePostId(postId);
 
-    setError('');
-
+  const confirmDeletePost = async () => {
+    if (!pendingDeletePostId || deletingPost) return;
+    setDeletingPost(true);
     try {
-      const data = await apiRequest(`${API_URL}/${postId}`, {
+      const data = await apiRequest(`${API_URL}/${pendingDeletePostId}`, {
         method: 'DELETE'
       }, onSessionExpired);
 
-      setPosts(previous => previous.filter(post => post._id !== postId));
-      setSuccess(data.message || 'Post deleted successfully.');
+      setPosts(previous => previous.filter(post => post._id !== pendingDeletePostId));
+      setPendingDeletePostId(null);
+      toast.success('Post deleted', data.message || 'The post has been removed.');
     } catch (err) {
-      setError(err.message);
+      toast.error('Post deletion failed', err.message);
+    } finally {
+      setDeletingPost(false);
     }
   };
 
@@ -889,9 +896,6 @@ function Feed({ user, onSessionExpired }) {
         </div>
       )}
 
-      {error && <div className="new-feed-alert error">{error}</div>}
-      {success && <div className="new-feed-alert success">{success}</div>}
-
       <div className="new-feed-post-list">
         {loading ? (
           <div className="new-feed-empty">Loading school feed...</div>
@@ -914,6 +918,23 @@ function Feed({ user, onSessionExpired }) {
           ))
         )}
       </div>
+
+      {pendingDeletePostId && (
+        <div className="feed-confirm-backdrop" role="presentation" onMouseDown={event => {
+          if (event.target === event.currentTarget && !deletingPost) setPendingDeletePostId(null);
+        }}>
+          <section className="feed-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="feed-delete-title">
+            <h2 id="feed-delete-title">Delete this announcement?</h2>
+            <p>This action permanently removes the post and its comments.</p>
+            <div className="feed-confirm-actions">
+              <button type="button" onClick={() => setPendingDeletePostId(null)} disabled={deletingPost}>Cancel</button>
+              <button type="button" className="danger" onClick={confirmDeletePost} disabled={deletingPost}>
+                {deletingPost ? 'Deleting…' : 'Delete post'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       <footer className="new-feed-footer">
         Powered by <strong>EDUCORE</strong>

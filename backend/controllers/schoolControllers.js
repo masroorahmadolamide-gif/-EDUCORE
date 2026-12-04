@@ -104,8 +104,7 @@ const recoverPendingRegistration = async ({
             email: normalizedAdminEmail,
             password: hashedPassword,
             role: 'school_admin',
-            school: currentSchool._id,
-            isEmailVerified: false
+            school: currentSchool._id
           }],
           { session }
         );
@@ -203,7 +202,7 @@ const registerSchool = async (req, res) => {
 
       return res.status(409).json({
         success: false,
-        message: 'A school or administrator with these details already exists. If this is your pending registration, use resend verification with the administrator email.'
+        message: 'A school or administrator with these details already exists. Sign in with the existing administrator account or contact EDUCORE support.'
       });
     }
 
@@ -228,7 +227,6 @@ const registerSchool = async (req, res) => {
             address: typeof address === 'string' ? address.trim() : '',
             applicationStatus: 'Pending',
             isActive: false,
-            isEmailVerified: true,
             subscriptionStatus: 'inactive',
             subscriptionExpiresAt: null
           }],
@@ -241,8 +239,7 @@ const registerSchool = async (req, res) => {
             email: normalizedAdminEmail,
             password: hashedPassword,
             role: 'school_admin',
-            school: school._id,
-            isEmailVerified: true
+            school: school._id
           }],
           { session }
         );
@@ -265,7 +262,7 @@ const registerSchool = async (req, res) => {
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: 'A school or administrator with these details already exists. If this is your pending registration, use resend verification with the administrator email.'
+        message: 'A school or administrator with these details already exists. Sign in with the existing administrator account or contact EDUCORE support.'
       });
     }
 
@@ -277,6 +274,7 @@ const registerSchool = async (req, res) => {
 };
 
 const redeemSubscription = async (req, res) => {
+  let session;
   try {
     const rawCode = typeof req.body.code === 'string'
       ? req.body.code.trim().toUpperCase()
@@ -284,76 +282,103 @@ const redeemSubscription = async (req, res) => {
     if (!rawCode || rawCode.length > 128) {
       return res.status(400).json({ success: false, message: 'Enter a valid subscription redeem code.' });
     }
-    const school = await School.findById(req.user.school);
-    if (!school) return res.status(404).json({ success: false, message: 'School not found.' });
-    if (school.applicationStatus !== 'Approved') {
-      return res.status(403).json({
-        success: false,
-        code: 'SCHOOL_NOT_APPROVED',
-        message: 'Only approved schools can redeem subscription codes.'
-      });
-    }
-
     const codeHash = crypto.createHash('sha256').update(rawCode).digest('hex');
-    const now = new Date();
-    const code = await RedeemCode.findOneAndUpdate(
-      { codeHash, status: 'unused', expiresAt: { $gt: now } },
-      { $set: { status: 'redeemed', redeemedAt: now } },
-      { returnDocument: 'after' }
-    );
-    if (!code) {
-      return res.status(400).json({
+    let result;
+    session = await mongoose.startSession();
+    await session.withTransaction(async () => {
+      const school = await School.findById(req.user.school).session(session);
+      if (!school) {
+        const error = new Error('School not found.');
+        error.statusCode = 404;
+        throw error;
+      }
+      if (school.applicationStatus !== 'Approved') {
+        const error = new Error('Only approved schools can redeem subscription codes.');
+        error.statusCode = 403;
+        error.code = 'SCHOOL_NOT_APPROVED';
+        throw error;
+      }
+
+      const now = new Date();
+      const code = await RedeemCode.findOneAndUpdate(
+        {
+          codeHash,
+          school: school._id,
+          status: 'unused',
+          expiresAt: { $gt: now }
+        },
+        {
+          $set: {
+            status: 'redeemed',
+            redeemedAt: now,
+            redeemedBySchool: school._id,
+            redeemedByUser: req.user._id
+          }
+        },
+        { returnDocument: 'after', session }
+      );
+      if (!code) {
+        const error = new Error('Invalid, expired, revoked, already used or unassigned code for this school.');
+        error.statusCode = 400;
+        throw error;
+      }
+
+      const previousExpiry =
+        school.subscriptionStatus === 'active' &&
+        school.subscriptionExpiresAt &&
+        new Date(school.subscriptionExpiresAt) > now
+          ? new Date(school.subscriptionExpiresAt)
+          : now;
+      const newExpiry = new Date(
+        previousExpiry.getTime() + code.durationDays * 24 * 60 * 60 * 1000
+      );
+
+      school.subscriptionStatus = 'active';
+      school.subscriptionStartedAt = school.subscriptionStartedAt || now;
+      school.subscriptionExpiresAt = newExpiry;
+      await school.save({ session });
+
+      await SubscriptionRedemption.create([{
+        school: school._id,
+        redeemedBy: req.user._id,
+        codeIssuer: code.createdBy,
+        redeemCode: code._id,
+        durationDays: code.durationDays,
+        redeemedAt: now,
+        previousExpiry: previousExpiry === now ? null : previousExpiry,
+        newExpiry
+      }], { session });
+      await AdministrativeAuditLog.create([{
+        action: 'subscription.redeemed',
+        actor: req.user._id,
+        school: school._id,
+        details: { durationDays: code.durationDays, newExpiry, redeemCode: code._id },
+        ipAddress: req.ip || ''
+      }], { session });
+
+      result = {
+        success: true,
+        message: 'Subscription activated successfully.',
+        subscriptionExpiresAt: newExpiry,
+        subscriptionStatus: 'active'
+      };
+    });
+
+    return res.json(result);
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
         success: false,
-        message: 'Invalid, expired, revoked or already redeemed code.'
+        ...(error.code ? { code: error.code } : {}),
+        message: error.message
       });
     }
-
-    const previousExpiry =
-      school.subscriptionStatus === 'active' &&
-      school.subscriptionExpiresAt &&
-      new Date(school.subscriptionExpiresAt) > now
-        ? new Date(school.subscriptionExpiresAt)
-        : now;
-    const newExpiry = new Date(
-      previousExpiry.getTime() + code.durationDays * 24 * 60 * 60 * 1000
-    );
-
-    code.redeemedBySchool = school._id;
-    code.redeemedByUser = req.user._id;
-    await code.save();
-    school.subscriptionStatus = 'active';
-    school.subscriptionStartedAt =
-      school.subscriptionStartedAt || now;
-    school.subscriptionExpiresAt = newExpiry;
-    await school.save();
-
-    await SubscriptionRedemption.create({
-      school: school._id,
-      redeemedBy: req.user._id,
-      redeemCode: code._id,
-      durationDays: code.durationDays,
-      previousExpiry: previousExpiry === now ? null : previousExpiry,
-      newExpiry
-    });
-    await AdministrativeAuditLog.create({
-      action: 'subscription.redeemed',
-      actor: req.user._id,
-      school: school._id,
-      details: { durationDays: code.durationDays, newExpiry },
-      ipAddress: req.ip || ''
-    });
-
-    return res.json({
-      success: true,
-      message: 'Subscription activated successfully.',
-      subscriptionExpiresAt: newExpiry,
-      subscriptionStatus: 'active'
-    });
-  } catch (error) {
     console.error('Redeem subscription failed.', {
       errorCode: safeErrorCode(error, 'SUBSCRIPTION_REDEMPTION_FAILED')
     });
     return res.status(500).json({ success: false, message: 'Could not redeem subscription.' });
+  } finally {
+    if (session) await session.endSession();
   }
 };
 
@@ -417,7 +442,6 @@ const createStudent = async (req, res) => {
       profileImageLocked: Boolean(profileImage),
       createdBy: req.user._id,
       mustChangePassword: true,
-      isEmailVerified: true,
       isActive: true
     });
     await AdministrativeAuditLog.create({

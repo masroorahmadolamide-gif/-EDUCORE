@@ -1169,3 +1169,153 @@
     right: 8px;
   }
 }
+
+.feed-confirm-backdrop {
+  position: fixed;
+  z-index: 9998;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(26, 42, 56, .38);
+}
+
+.feed-confirm-dialog {
+  width: min(100%, 390px);
+  padding: 24px;
+  border: 1px solid #e1eaf0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 20px 60px rgba(24, 43, 58, .2);
+  animation: new-feed-enter 180ms ease both;
+}
+
+.feed-confirm-dialog h2 {
+  margin: 0;
+  color: #26394d;
+  font-size: 17px;
+}
+
+.feed-confirm-dialog p {
+  margin: 9px 0 20px;
+  color: #788997;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.feed-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.feed-confirm-actions button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #dfe8ee;
+  border-radius: 8px;
+  background: #fff;
+  color: #526679;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.feed-confirm-actions button.danger {
+  border-color: #c94f4a;
+  background: #c94f4a;
+  color: #fff;
+}
+
+.feed-confirm-actions button:disabled {
+  cursor: wait;
+  opacity: .6;
+}
+
+.new-feed-comment .feed-confirm-actions {
+  flex: 0 0 100%;
+  justify-content: flex-start;
+  padding-left: 46px;
+}
+
+.feed-confirm-actions > span {
+  margin-right: auto;
+  color: #7a8792;
+  font-size: 10px;
+}
+
+.feed-confirm-backdrop {
+  position: fixed;
+  z-index: 9998;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(26, 42, 56, .38);
+}
+
+.feed-confirm-dialog {
+  width: min(100%, 390px);
+  padding: 24px;
+  border: 1px solid #e1eaf0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 20px 60px rgba(24, 43, 58, .2);
+  animation: new-feed-enter 180ms ease both;
+}
+
+.feed-confirm-dialog h2 {
+  margin: 0;
+  color: #26394d;
+  font-size: 17px;
+}
+
+.feed-confirm-dialog p {
+  margin: 9px 0 20px;
+  color: #788997;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.feed-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.feed-confirm-actions button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #dfe8ee;
+  border-radius: 8px;
+  background: #fff;
+  color: #526679;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.feed-confirm-actions button.danger {
+  border-color: #c94f4a;
+  background: #c94f4a;
+  color: #fff;
+}
+
+.feed-confirm-actions button:disabled {
+  cursor: wait;
+  opacity: .6;
+}
+
+.new-feed-comment .feed-confirm-actions {
+  flex: 0 0 100%;
+  justify-content: flex-start;
+  padding-left: 46px;
+}
+
+.feed-confirm-actions > span {
+  margin-right: auto;
+  color: #7a8792;
+  font-size: 10px;
+}

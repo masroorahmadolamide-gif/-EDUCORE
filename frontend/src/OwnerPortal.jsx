@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, Eye, EyeOff, KeyRound, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
 import API_BASE_URL, { fetchWithTimeout } from './api';
+import useToast from './useToast';
 import SuperAdminDashboard from './SuperAdminDashboard';
 import './ownerPortal.css';
 
@@ -8,6 +9,7 @@ const OWNER_URL = `${API_BASE_URL}/owner`;
 const OWNER_TOKEN_KEY = 'educoreOwnerToken';
 
 function OwnerPortal() {
+  const toast = useToast();
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(
     () => Boolean(localStorage.getItem(OWNER_TOKEN_KEY))
@@ -16,7 +18,6 @@ function OwnerPortal() {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -35,18 +36,17 @@ function OwnerPortal() {
       })
       .catch(() => {
         localStorage.removeItem(OWNER_TOKEN_KEY);
-        if (active) setError('Your owner session could not be verified. Sign in again.');
+        if (active) toast.warning('Owner session unavailable', 'Sign in again to continue.');
       })
       .finally(() => {
         if (active) setChecking(false);
       });
 
     return () => { active = false; };
-  }, []);
+  }, [toast]);
 
   const signIn = async event => {
     event.preventDefault();
-    setError('');
     setLoading(true);
     try {
       const response = await fetchWithTimeout(`${OWNER_URL}/login`, {
@@ -62,8 +62,10 @@ function OwnerPortal() {
       localStorage.setItem(OWNER_TOKEN_KEY, data.token);
       setUser(data.user);
       setPassword('');
+      toast.success('Owner sign-in successful', 'Welcome to EDUCORE Owner Control.');
     } catch (loginError) {
-      setError(
+      toast.error(
+        'Owner sign-in failed',
         loginError.name === 'TimeoutError'
           ? 'Sign-in timed out. Check your connection and try again.'
           : loginError.name === 'TypeError'
@@ -78,8 +80,8 @@ function OwnerPortal() {
   const handleSessionExpired = useCallback(() => {
     localStorage.removeItem(OWNER_TOKEN_KEY);
     setUser(null);
-    setError('Your owner session expired. Sign in again.');
-  }, []);
+    toast.warning('Owner session expired', 'Sign in again to continue.');
+  }, [toast]);
 
   const endSession = async () => {
     const token = localStorage.getItem(OWNER_TOKEN_KEY);
@@ -99,7 +101,8 @@ function OwnerPortal() {
     } finally {
       localStorage.removeItem(OWNER_TOKEN_KEY);
       setUser(null);
-      setError(logoutError);
+      if (logoutError) toast.warning('Owner session ended', logoutError);
+      else toast.success('Signed out', 'Your owner session has ended.');
     }
   };
 
@@ -171,7 +174,6 @@ function OwnerPortal() {
                 {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
               </button>
             </div>
-            {error && <p className="owner-login-error" role="alert">{error}</p>}
             <button type="submit" className="owner-login-submit" disabled={loading}>
               {loading ? <span className="owner-spinner" /> : <>Secure sign in <ArrowRight size={17} /></>}
             </button>

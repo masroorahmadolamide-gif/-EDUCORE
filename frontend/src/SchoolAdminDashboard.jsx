@@ -2,21 +2,21 @@
 import Feed from './feed.jsx';
 import { useState } from 'react';
 import API_BASE_URL from './api';
+import useToast from './useToast';
+import './SchoolRegister.css';
 import './schoolAdminDashboard.css';
 
 const API_URL = `${API_BASE_URL}/invitations`;
 
 function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
+  const toast = useToast();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [maxUses, setMaxUses] = useState(1);
   const [expiresInDays, setExpiresInDays] = useState(7);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [invitation, setInvitation] = useState(null);
   const [redeemCode, setRedeemCode] = useState('');
   const [subscriptionLoading, setSubscriptionLoading] = useState(false);
-  const [subscriptionMessage, setSubscriptionMessage] = useState('');
   const [studentForm, setStudentForm] = useState({
     fullName: '',
     email: '',
@@ -30,8 +30,6 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
     e.preventDefault();
 
     setLoading(true);
-    setError('');
-    setSuccess('');
     setInvitation(null);
 
     try {
@@ -62,10 +60,10 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
       }
 
       setInvitation(data.invitation);
-      setSuccess('Invitation code generated successfully!');
+      toast.success('Invitation code generated', 'Share it with the intended teacher.');
 
     } catch (err) {
-      setError(err.message);
+      toast.error('Invitation generation failed', err.message);
     } finally {
       setLoading(false);
     }
@@ -76,17 +74,15 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
 
     try {
       await navigator.clipboard.writeText(invitation.code);
-      setSuccess('Invitation code copied!');
+      toast.success('Invitation code copied');
     } catch {
-      setError('Copy failed. Please select and copy the code manually.');
+      toast.error('Copy failed', 'Select and copy the code manually.');
     }
   };
 
   const redeemSubscription = async (event) => {
     event.preventDefault();
     setSubscriptionLoading(true);
-    setError('');
-    setSubscriptionMessage('');
     try {
       const token = localStorage.getItem('educoreToken');
       const response = await fetch(`${API_BASE_URL}/schools/subscription/redeem`, {
@@ -99,10 +95,11 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || 'Could not redeem this code.');
-      setSubscriptionMessage(data.message);
-      window.location.reload();
+      toast.success('Subscription activated', data.message || 'Your school subscription is active.');
+      setRedeemCode('');
+      window.setTimeout(() => window.location.reload(), 800);
     } catch (err) {
-      setError(err.message);
+      toast.error('Subscription activation failed', err.message);
     } finally {
       setSubscriptionLoading(false);
     }
@@ -111,8 +108,6 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
   const createStudent = async (event) => {
     event.preventDefault();
     setLoading(true);
-    setError('');
-    setSuccess('');
     setStudentResult(null);
     try {
       const token = localStorage.getItem('educoreToken');
@@ -130,11 +125,11 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || 'Could not provision student.');
       setStudentResult(data.student);
-      setSuccess('Student account created successfully.');
+      toast.success('Student account created', 'The student can now sign in.');
       setStudentForm({ fullName: '', email: '', className: '', homeAddress: '' });
       setPhoto(null);
     } catch (err) {
-      setError(err.message);
+      toast.error('Student account creation failed', err.message);
     } finally {
       setLoading(false);
     }
@@ -187,13 +182,11 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
           </a>
           <form onSubmit={redeemSubscription} className="school-register-form-section">
             <div className="school-register-field">
-              <label htmlFor="redeemCode">Subscription redeem code</label>
-              <input id="redeemCode" value={redeemCode} onChange={event => setRedeemCode(event.target.value)} placeholder="EDU-..." required />
+              <label htmlFor="redeemCode">Activate subscription with redeem code</label>
+              <input id="redeemCode" value={redeemCode} onChange={event => setRedeemCode(event.target.value)} placeholder="Enter your school’s redeem code" autoCapitalize="characters" autoComplete="off" required />
             </div>
-            {error && <div className="school-register-error" role="alert">{error}</div>}
-            {subscriptionMessage && <p className="school-register-feedback" role="status">{subscriptionMessage}</p>}
             <button type="submit" className="school-register-primary" disabled={subscriptionLoading}>
-              {subscriptionLoading ? 'Activating...' : 'Redeem subscription code'}
+              {subscriptionLoading ? 'Activating...' : 'Activate subscription'}
             </button>
           </form>
         </section>
@@ -343,18 +336,6 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
                 required
               />
 
-              {error && (
-                <div className="admin-message admin-error">
-                  {error}
-                </div>
-              )}
-
-              {success && (
-                <div className="admin-message admin-success">
-                  {success}
-                </div>
-              )}
-
               <button
                 type="submit"
                 disabled={loading}
@@ -428,8 +409,6 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
               <input value={studentForm.homeAddress} onChange={event => setStudentForm(previous => ({ ...previous, homeAddress: event.target.value }))} />
               <label>Official photograph</label>
               <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => setPhoto(event.target.files?.[0] || null)} />
-              {error && <div className="admin-message admin-error">{error}</div>}
-              {success && <div className="admin-message admin-success">{success}</div>}
               <button type="submit" className="generate-button" disabled={loading}>{loading ? 'Creating...' : 'Create Student Account'}</button>
             </form>
             {studentResult && (

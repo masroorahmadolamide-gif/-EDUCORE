@@ -98,36 +98,6 @@ const userSchema = new mongoose.Schema(
       default: null
     },
 
-    // Account verification
-    isEmailVerified: {
-      type: Boolean,
-      default: false
-    },
-
-    emailVerificationTokenHash: {
-      type: String,
-      default: null
-    },
-
-    emailVerificationExpiresAt: {
-      type: Date,
-      default: null
-    },
-    emailVerificationTokens: [{
-      tokenHash: {
-        type: String,
-        required: true
-      },
-      expiresAt: {
-        type: Date,
-        required: true
-      },
-      usedAt: {
-        type: Date,
-        default: null
-      }
-    }],
-
     // Account status
     isActive: {
       type: Boolean,

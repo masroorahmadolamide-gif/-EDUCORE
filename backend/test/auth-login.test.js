@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 const User = require('../models/user');
 const School = require('../models/School');
+const SchoolInvitation = require('../models/SchoolInvitation');
 const AuthSession = require('../models/AuthSession');
 const bcrypt = require('bcryptjs');
 const authController = require('../controllers/authController');
@@ -40,7 +41,6 @@ test('login authenticates student, teacher and admin against selected role and s
     phone: '',
     address: '',
     isActive: true,
-    isEmailVerified: true
   };
   const users = {
     student: {
@@ -51,7 +51,6 @@ test('login authenticates student, teacher and admin against selected role and s
       role: 'student',
       school: schoolId,
       password: 'stored-hash',
-      isEmailVerified: true,
       isActive: true
     },
     teacher: {
@@ -61,7 +60,6 @@ test('login authenticates student, teacher and admin against selected role and s
       role: 'teacher',
       school: schoolId,
       password: 'stored-hash',
-      isEmailVerified: true,
       isActive: true
     },
     school_admin: {
@@ -71,7 +69,6 @@ test('login authenticates student, teacher and admin against selected role and s
       role: 'school_admin',
       school: schoolId,
       password: 'stored-hash',
-      isEmailVerified: true,
       isActive: true
     }
   };
@@ -151,8 +148,7 @@ test('student login rejects a student ID belonging to a different school', async
     email: 'school@example.test',
     phone: '',
     address: '',
-    isActive: true,
-    isEmailVerified: true
+    isActive: true
   };
 
   t.mock.method(School, 'findOne', () => ({ select: async () => school }));
@@ -191,4 +187,87 @@ test('student account creation with a school invitation is rejected', async t =>
 
   assert.equal(response.statusCode, 400);
   assert.match(response.body.message, /assigned by the school/);
+});
+
+test('teacher registration with a valid invitation creates an authenticated session', async t => {
+  withJwtSecret(t);
+  const schoolId = new mongoose.Types.ObjectId();
+  const invitation = { school: schoolId };
+  const school = { _id: schoolId, isActive: true };
+  const user = {
+    _id: new mongoose.Types.ObjectId(),
+    fullName: 'Test Teacher',
+    email: 'teacher@example.test',
+    role: 'teacher',
+    school: schoolId,
+    canPostToFeed: false
+  };
+  const session = {
+    withTransaction: callback => callback(),
+    endSession: async () => {}
+  };
+
+  t.mock.method(mongoose, 'startSession', async () => session);
+  t.mock.method(User, 'findOne', () => ({ session: async () => null }));
+  t.mock.method(SchoolInvitation, 'findOneAndUpdate', async (filter, update, options) => {
+    assert.equal(filter.allowedRole, 'teacher');
+    assert.equal(filter.isActive, true);
+    assert.equal(update.$inc.usedCount, 1);
+    assert.equal(options.session, session);
+    return invitation;
+  });
+  t.mock.method(School, 'findById', () => ({ session: async () => school }));
+  t.mock.method(bcrypt, 'hash', async () => 'hashed-password');
+  t.mock.method(User, 'create', async documents => [documents[0]._id ? documents[0] : user]);
+  t.mock.method(AuthSession, 'create', async () => ({ _id: new mongoose.Types.ObjectId() }));
+
+  const response = makeResponse();
+  await authController.register({
+    body: {
+      fullName: 'Test Teacher',
+      email: 'TEACHER@example.test',
+      password: 'a-correct-password',
+      role: 'teacher',
+      invitationCode: 'ABCDEF123456'
+    }
+  }, response);
+
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.body.user.role, 'teacher');
+  assert.ok(response.body.token);
+  assert.equal(response.body.pending, undefined);
+});
+
+test('session restoration returns active user data without verification state', async () => {
+  const user = {
+    _id: new mongoose.Types.ObjectId(),
+    fullName: 'Test Teacher',
+    email: 'teacher@example.test',
+    role: 'teacher',
+    school: null,
+    isActive: true
+  };
+  const response = makeResponse();
+
+  await authController.currentUser({ user }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.user.role, 'teacher');
+  assert.equal(response.body.user.email, 'teacher@example.test');
+});
+
+test('logout revokes the active session', async t => {
+  const sessionId = new mongoose.Types.ObjectId();
+  let update;
+  t.mock.method(AuthSession, 'updateOne', async (filter, change) => {
+    update = { filter, change };
+  });
+  const response = makeResponse();
+
+  await authController.logout({ authSession: { _id: sessionId } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(update.filter._id, sessionId);
+  assert.equal(update.filter.revokedAt, null);
+  assert.ok(update.change.$set.revokedAt instanceof Date);
 });

@@ -1,9 +1,11 @@
 
 import { useState, useRef } from 'react';
 import API_BASE_URL, { fetchWithTimeout } from './api';
+import useToast from './useToast';
 import './SchoolRegister.css';
 
 function SchoolRegister({ onBack }) {
+  const toast = useToast();
   const [step, setStep] = useState(1);
   const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState({
@@ -18,15 +20,11 @@ function SchoolRegister({ onBack }) {
   });
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [registrationPending, setRegistrationPending] = useState(false);
   const [registrationNeedsConfirmation, setRegistrationNeedsConfirmation] = useState(false);
-  const [resending, setResending] = useState(false);
-  const [resendMessage, setResendMessage] = useState('');
   const formRef = useRef(null);
   const submissionInFlight = useRef(false);
-  const resendInFlight = useRef(false);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -36,18 +34,15 @@ function SchoolRegister({ onBack }) {
       [name]: name === 'schoolCode' ? value.toUpperCase() : value
     }));
 
-    setError('');
   };
 
   const continueToAdministrator = () => {
     if (!formRef.current?.reportValidity()) return;
-    setError('');
     setStep(2);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const returnToSchoolDetails = () => {
-    setError('');
     setStep(1);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -65,9 +60,7 @@ function SchoolRegister({ onBack }) {
 
     submissionInFlight.current = true;
     setLoading(true);
-    setError('');
     setSuccess('');
-    setResendMessage('');
     let responseReceived = false;
 
     try {
@@ -111,6 +104,7 @@ function SchoolRegister({ onBack }) {
         data.message ||
         'Your school application has been submitted and is awaiting review.'
       );
+      toast.success('Application submitted', 'Your school is now awaiting approval.');
     } catch (err) {
       if (
         !responseReceived &&
@@ -120,11 +114,12 @@ function SchoolRegister({ onBack }) {
         setRegistrationNeedsConfirmation(true);
         setForm(previous => ({ ...previous, adminPassword: '' }));
         setSuccess(
-          'We could not confirm whether your registration was received. Do not register again; use resend verification below or sign in and request a resend.'
+          'We could not confirm whether your registration was received. Do not start a new application; safely retry using the same school and administrator details.'
         );
-        setError('');
+        toast.warning('Registration status uncertain', 'Safely retry using the same school and administrator details.');
       } else {
-        setError(
+        toast.error(
+          'Registration failed',
           err.name === 'TimeoutError'
             ? 'Registration timed out before the server responded.'
             : err.name === 'TypeError'
@@ -135,51 +130,6 @@ function SchoolRegister({ onBack }) {
     } finally {
       submissionInFlight.current = false;
       setLoading(false);
-    }
-  };
-
-  const resendVerification = async () => {
-    if (resendInFlight.current) return;
-    if (!form.adminEmail.trim()) {
-      setResendMessage('Your administrator email address is missing.');
-      return;
-    }
-
-    resendInFlight.current = true;
-    setResending(true);
-    setResendMessage('');
-
-    try {
-      const response = await fetchWithTimeout(`${API_BASE_URL}/auth/resend-verification`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: form.adminEmail.trim().toLowerCase()
-        })
-      });
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || 'Could not resend verification instructions.'
-        );
-      }
-
-      setResendMessage(
-        data.message || 'Verification instructions have been sent.'
-      );
-    } catch (err) {
-      setResendMessage(
-        err.name === 'TimeoutError'
-          ? 'The resend request timed out. Try again shortly.'
-          : err.name === 'TypeError'
-            ? 'Could not reach EDUCORE. Check your connection and try again.'
-            : err.message || 'Could not resend verification instructions.'
-      );
-    } finally {
-      resendInFlight.current = false;
-      setResending(false);
     }
   };
 
@@ -215,7 +165,7 @@ function SchoolRegister({ onBack }) {
           </span>
           <h1>{registrationNeedsConfirmation ? 'Check registration status' : 'Application submitted'}</h1>
           <p className="school-register-subtitle">
-            {success || error || 'Your registration is awaiting email verification.'}
+            {success || 'Your registration is awaiting school review.'}
           </p>
 
           <div className="school-register-email-panel">
@@ -230,25 +180,9 @@ function SchoolRegister({ onBack }) {
 
           <p className="school-register-helper">
             {registrationNeedsConfirmation
-              ? 'Use resend verification only if needed. Do not submit this registration again.'
+              ? 'Do not start a new application. Retrying with these same details safely recovers a matching pending registration.'
               : 'EDUCORE will review your application. Review normally takes approximately 1–24 hours.'}
           </p>
-
-          <button
-            type="button"
-            className="school-register-primary"
-            onClick={resendVerification}
-            disabled={resending}
-          >
-            {resending ? (
-              <>
-                <span className="school-register-spinner" />
-                Sending verification...
-              </>
-            ) : (
-              'Resend verification email'
-            )}
-          </button>
 
           {registrationNeedsConfirmation && (
             <button
@@ -258,18 +192,12 @@ function SchoolRegister({ onBack }) {
                 setRegistrationPending(false);
                 setRegistrationNeedsConfirmation(false);
                 setSuccess('');
-                setError('If the first request completed, the server will recover the matching pending registration without creating duplicates.');
+                toast.info('Safe retry enabled', 'The server will recover a matching pending registration without creating duplicates.');
                 setStep(2);
               }}
             >
               Return and safely retry registration
             </button>
-          )}
-
-          {resendMessage && (
-            <p className="school-register-feedback" role="status">
-              {resendMessage}
-            </p>
           )}
 
           <button
@@ -462,7 +390,7 @@ function SchoolRegister({ onBack }) {
                   required
                 />
                 <small>
-                  Verification instructions will be sent to this address.
+                  Use this address to sign in after your school is approved.
                 </small>
               </div>
 
@@ -506,12 +434,6 @@ function SchoolRegister({ onBack }) {
                   <p>{form.schoolName} · {form.schoolCode}</p>
                 </div>
               </div>
-            </div>
-          )}
-
-          {error && (
-            <div className="school-register-error" role="alert">
-              {error}
             </div>
           )}
 

@@ -45,7 +45,6 @@ test('expired schools are blocked from protected APIs but may reach renewal rout
     role: 'school_admin',
     school: schoolId,
     isActive: true,
-    isEmailVerified: true
   };
   t.mock.method(User, 'findById', () => ({ select: async () => user }));
   t.mock.method(AuthSession, 'findOne', async query => {

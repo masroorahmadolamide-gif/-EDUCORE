@@ -70,7 +70,14 @@ test('owner rejection disables the school without removing its record', async t 
 });
 
 test('redeem code generation stores a hash and returns the raw code only once', async t => {
+  const school = {
+    _id: new mongoose.Types.ObjectId(),
+    schoolName: 'Assigned School'
+  };
   let created;
+  t.mock.method(School, 'findById', () => ({
+    select: async () => school
+  }));
   t.mock.method(RedeemCode, 'create', async document => {
     created = document;
     return {
@@ -84,12 +91,13 @@ test('redeem code generation stores a hash and returns the raw code only once', 
   const response = makeResponse();
 
   await adminController.generateRedeemCode({
-    body: { durationDays: 90 },
+    body: { durationDays: 90, schoolId: String(school._id) },
     user: { _id: new mongoose.Types.ObjectId() },
     ip: '127.0.0.1'
   }, response);
 
   assert.equal(response.statusCode, 201);
+  assert.equal(String(created.school), String(school._id));
   assert.equal(created.durationDays, 90);
   assert.match(created.codeHash, /^[a-f0-9]{64}$/);
   assert.equal(response.body.redeemCode.codeHash, undefined);

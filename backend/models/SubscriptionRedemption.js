@@ -12,6 +12,11 @@ const subscriptionRedemptionSchema = new mongoose.Schema(
       ref: 'User',
       required: true
     },
+    codeIssuer: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true
+    },
     redeemCode: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'RedeemCode',
@@ -19,6 +24,10 @@ const subscriptionRedemptionSchema = new mongoose.Schema(
     },
     durationDays: {
       type: Number,
+      required: true
+    },
+    redeemedAt: {
+      type: Date,
       required: true
     },
     previousExpiry: {

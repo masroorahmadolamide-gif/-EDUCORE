@@ -125,18 +125,11 @@ const authenticateSession = async (
     });
   }
 
-  if (user.role !== 'super_admin' && !user.isEmailVerified) {
-    return res.status(403).json({
-      success: false,
-      message: 'Verify your email address before using this account.'
-    });
-  }
-
   if (user.school) {
     let school;
     try {
       school = await School.findById(user.school)
-        .select('isActive isEmailVerified applicationStatus subscriptionStatus subscriptionExpiresAt');
+        .select('isActive applicationStatus subscriptionStatus subscriptionExpiresAt');
     } catch (error) {
       console.error('Authentication school lookup failed.', {
         errorCode: safeErrorCode(error, 'AUTH_SCHOOL_LOOKUP_FAILED')

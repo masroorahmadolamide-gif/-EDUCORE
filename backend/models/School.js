@@ -87,32 +87,6 @@ const schoolSchema = new mongoose.Schema(
       type: Date,
       default: null
     },
-    isEmailVerified: {
-      type: Boolean,
-      default: true
-    },
-    emailVerificationTokenHash: {
-      type: String,
-      default: null
-    },
-    emailVerificationExpiresAt: {
-      type: Date,
-      default: null
-    },
-    emailVerificationTokens: [{
-      tokenHash: {
-        type: String,
-        required: true
-      },
-      expiresAt: {
-        type: Date,
-        required: true
-      },
-      usedAt: {
-        type: Date,
-        default: null
-      }
-    }]
   },
   { timestamps: true }
 );

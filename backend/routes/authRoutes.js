@@ -6,9 +6,7 @@ const {
   register,
   login,
   currentUser,
-  logout,
-  verifyEmail,
-  resendVerification
+  logout
 } = require('../controllers/authController');
 const {
   protect,
@@ -32,8 +30,6 @@ router.post('/register', registrationLimiter, register);
 router.post('/login', loginLimiter, login);
 
 router.post('/logout', protectForLogout, logout);
-router.post('/verify-email', registrationLimiter, verifyEmail);
-router.post('/resend-verification', registrationLimiter, resendVerification);
 
 // Restore and validate an existing session.
 router.get('/me', protectAllowSchoolUnavailable, currentUser);

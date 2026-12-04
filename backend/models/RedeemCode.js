@@ -7,6 +7,11 @@ const redeemCodeSchema = new mongoose.Schema(
       required: true,
       unique: true
     },
+    school: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'School',
+      required: true
+    },
     durationDays: {
       type: Number,
       required: true,
@@ -50,6 +55,7 @@ const redeemCodeSchema = new mongoose.Schema(
 );
 
 redeemCodeSchema.index({ status: 1, createdAt: -1 });
+redeemCodeSchema.index({ school: 1, status: 1, expiresAt: 1 });
 redeemCodeSchema.index({ redeemedBySchool: 1, redeemedAt: -1 });
 
 module.exports = mongoose.model('RedeemCode', redeemCodeSchema);
