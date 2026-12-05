@@ -384,6 +384,7 @@ const redeemSubscription = async (req, res) => {
 
 const createStudent = async (req, res) => {
   let uploadedPublicId = null;
+  let failureStage = 'student account creation';
   try {
     const fullName = typeof req.body.fullName === 'string' ? req.body.fullName.trim() : '';
     const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
@@ -403,6 +404,7 @@ const createStudent = async (req, res) => {
 
     let profileImage = '';
     if (req.file) {
+      failureStage = 'student photo upload';
       const upload = await new Promise((resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream(
           { folder: 'educore/students', resource_type: 'image', timeout: 120000 },
@@ -414,6 +416,7 @@ const createStudent = async (req, res) => {
       uploadedPublicId = upload.public_id;
     }
 
+    failureStage = 'student ID allocation';
     let studentId;
     for (let attempt = 0; attempt < 10; attempt += 1) {
       const candidate = `STU-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
@@ -427,9 +430,10 @@ const createStudent = async (req, res) => {
       return res.status(500).json({ success: false, message: 'Could not allocate a unique Student ID.' });
     }
 
+    failureStage = 'student account persistence';
     const temporaryPassword = crypto.randomBytes(9).toString('base64url');
     const hashedPassword = await bcrypt.hash(temporaryPassword, 12);
-    const student = await User.create({
+    const studentData = {
       fullName,
       email: email || undefined,
       password: hashedPassword,
@@ -443,14 +447,30 @@ const createStudent = async (req, res) => {
       createdBy: req.user._id,
       mustChangePassword: true,
       isActive: true
-    });
-    await AdministrativeAuditLog.create({
+    };
+    const auditLog = {
       action: 'student.created',
       actor: req.user._id,
       school: school._id,
-      details: { studentId, student: student._id },
+      details: { studentId },
       ipAddress: req.ip || ''
-    });
+    };
+    let student;
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        failureStage = 'student account persistence';
+        [student] = await User.create([studentData], { session });
+        failureStage = 'student audit logging';
+        await AdministrativeAuditLog.create([{
+          ...auditLog,
+          details: { ...auditLog.details, student: student._id }
+        }], { session });
+      });
+    } finally {
+      await session.endSession();
+    }
+
     return res.status(201).json({
       success: true,
       message: 'Student account created.',
@@ -466,15 +486,22 @@ const createStudent = async (req, res) => {
       }
     });
   } catch (error) {
-    if (uploadedPublicId) await cloudinary.uploader.destroy(uploadedPublicId);
+    if (uploadedPublicId) {
+      await Promise.allSettled([cloudinary.uploader.destroy(uploadedPublicId)]);
+    }
     console.error('Create student failed.', {
+      stage: failureStage,
       errorCode: safeErrorCode(error, 'STUDENT_PROVISIONING_FAILED')
     });
-    return res.status(error.code === 11000 ? 409 : 500).json({
+    const photoUploadFailed = failureStage === 'student photo upload';
+    return res.status(error.code === 11000 ? 409 : photoUploadFailed ? 502 : 500).json({
       success: false,
+      ...(photoUploadFailed ? { code: 'STUDENT_PHOTO_UPLOAD_FAILED' } : {}),
       message: error.code === 11000
         ? 'A student with these details already exists.'
-        : 'Could not create student account.'
+        : photoUploadFailed
+          ? 'Could not upload the student photo. Please try another image or retry.'
+          : 'Could not create student account.'
     });
   }
 };

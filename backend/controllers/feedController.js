@@ -58,6 +58,7 @@ const getFeed = async (req, res) => {
 // CREATE FEED POST WITH CLOUDINARY IMAGES
 const createPost = async (req, res) => {
   const uploadedPublicIds = [];
+  let failureStage = 'feed post creation';
 
   try {
     const { content = '' } = req.body;
@@ -111,6 +112,7 @@ const createPost = async (req, res) => {
     const uploadedImages = [];
 
     // Upload each image to Cloudinary
+    failureStage = 'feed image upload';
     for (const file of files) {
       const result = await new Promise((resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream(
@@ -136,6 +138,7 @@ const createPost = async (req, res) => {
     }
 
     // Save post to MongoDB
+    failureStage = 'feed post persistence';
     const post = await FeedPost.create({
       school: req.user.school,
       author: req.user._id,
@@ -155,7 +158,10 @@ const createPost = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Create post error:', error);
+    console.error('Create post failed.', {
+      stage: failureStage,
+      errorCode: typeof error?.code === 'string' ? error.code : 'FEED_POST_CREATION_FAILED'
+    });
 
     // Remove uploaded images if post creation fails
     if (uploadedPublicIds.length > 0) {
@@ -166,9 +172,13 @@ const createPost = async (req, res) => {
       );
     }
 
-    return res.status(500).json({
+    const imageUploadFailed = failureStage === 'feed image upload';
+    return res.status(imageUploadFailed ? 502 : 500).json({
       success: false,
-      message: 'Could not publish feed post.'
+      ...(imageUploadFailed ? { code: 'FEED_IMAGE_UPLOAD_FAILED' } : {}),
+      message: imageUploadFailed
+        ? 'Could not upload the feed images. Please try again or remove the images.'
+        : 'Could not publish feed post.'
     });
   }
 };
