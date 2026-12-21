@@ -749,8 +749,29 @@
   }
 
   .learning-topbar {
+    align-items: flex-start;
+    gap: 10px;
     margin-bottom: 17px;
     padding-bottom: 15px;
+  }
+
+  .learning-topbar > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .learning-topbar h1 {
+    font-size: clamp(18px, 5.5vw, 22px);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .learning-topbar > div:first-child > p:last-child {
+    overflow-wrap: anywhere;
+  }
+
+  .learning-profile {
+    flex: 0 0 auto;
   }
 
   .learning-hero {

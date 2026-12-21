@@ -41,6 +41,9 @@ const getAuthUser = (user, schoolInfo = null) => ({
   email: user.email,
   role: user.role,
   school: user.school ? user.school.toString() : null,
+  studentId: user.studentId || '',
+  className: user.className || '',
+  profileImage: user.profileImage || '',
   canPostToFeed: user.canPostToFeed,
   schoolInfo
 });

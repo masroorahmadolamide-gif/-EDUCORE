@@ -1082,17 +1082,25 @@
   }
 
   .super-header {
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 10px;
     margin-bottom: 21px;
+  }
+
+  .super-header > div {
+    min-width: 0;
   }
 
   .super-header h1 {
     font-size: 24px;
+    overflow-wrap: anywhere;
   }
 
   .super-header > div > span {
     display: block;
-    max-width: 260px;
+    max-width: none;
     font-size: 11px;
   }
 

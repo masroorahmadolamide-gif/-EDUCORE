@@ -506,6 +506,42 @@ const createStudent = async (req, res) => {
   }
 };
 
+const listSchoolStudents = async (req, res) => {
+  try {
+    if (!req.user.school) {
+      return res.status(403).json({ success: false, message: 'You do not belong to a school.' });
+    }
+
+    const requestedPage = Number.parseInt(req.query.page, 10);
+    const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+    const pageSize = 50;
+    const filter = { school: req.user.school, role: 'student' };
+    const [students, total, active, inactive] = await Promise.all([
+      User.find(filter)
+        .select('fullName email studentId className profileImage isActive createdAt deactivatedAt')
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * pageSize)
+        .limit(pageSize)
+        .lean(),
+      User.countDocuments(filter),
+      User.countDocuments({ ...filter, isActive: { $ne: false } }),
+      User.countDocuments({ ...filter, isActive: false })
+    ]);
+
+    return res.json({
+      success: true,
+      students,
+      counts: { total, active, inactive },
+      pagination: { page, pageSize, pages: Math.max(1, Math.ceil(total / pageSize)) }
+    });
+  } catch (error) {
+    console.error('List school students failed.', {
+      errorCode: safeErrorCode(error, 'STUDENT_LIST_FAILED')
+    });
+    return res.status(500).json({ success: false, message: 'Could not load student accounts.' });
+  }
+};
+
 const deactivateStudent = async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.studentId)) {
@@ -534,4 +570,41 @@ const deactivateStudent = async (req, res) => {
   }
 };
 
-module.exports = { registerSchool, redeemSubscription, createStudent, deactivateStudent };
+const reactivateStudent = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.studentId)) {
+      return res.status(400).json({ success: false, message: 'Invalid student ID.' });
+    }
+    const student = await User.findOne({
+      _id: req.params.studentId,
+      school: req.user.school,
+      role: 'student'
+    });
+    if (!student) return res.status(404).json({ success: false, message: 'Student not found in your school.' });
+    student.isActive = true;
+    student.deactivatedAt = null;
+    await student.save();
+    await AdministrativeAuditLog.create({
+      action: 'student.reactivated',
+      actor: req.user._id,
+      school: req.user.school,
+      details: { studentId: student.studentId, student: student._id },
+      ipAddress: req.ip || ''
+    });
+    return res.json({ success: true, message: 'Student account reactivated.' });
+  } catch (error) {
+    console.error('Reactivate student failed.', {
+      errorCode: safeErrorCode(error, 'STUDENT_REACTIVATION_FAILED')
+    });
+    return res.status(500).json({ success: false, message: 'Could not reactivate student.' });
+  }
+};
+
+module.exports = {
+  registerSchool,
+  redeemSubscription,
+  createStudent,
+  listSchoolStudents,
+  deactivateStudent,
+  reactivateStudent
+};
