@@ -9,6 +9,7 @@ const invitationRoutes = require('./routes/invitationRoutes');
 const feedRoutes = require('./routes/feedRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const ownerRoutes = require('./routes/ownerRoutes');
+const academicRoutes = require('./routes/academicRoutes');
 
 const app = express();
 
@@ -81,5 +82,6 @@ app.use('/api/invitations', invitationRoutes);
 app.use('/api/feed', feedRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/owner', ownerRoutes);
+app.use('/api/academic', academicRoutes);
 
 module.exports = app;

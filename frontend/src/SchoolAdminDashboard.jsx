@@ -1,6 +1,8 @@
 import Feed from './feed.jsx';
+import AcademicManagement from './AcademicManagement';
 import { useEffect, useState } from 'react';
 import API_BASE_URL from './api';
+import useMobileNavigation from './useMobileNavigation';
 import useToast from './useToast';
 import './SchoolRegister.css';
 import './schoolAdminDashboard.css';
@@ -18,6 +20,7 @@ const iconPaths = {
   school: <><path d="m3 10 9-7 9 7" /><path d="M5 9v11h14V9M9 20v-6h6v6" /></>,
   users: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="10" cy="7" r="4" /><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>,
   shield: <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" /><path d="m9 12 2 2 4-4" /></>,
+  academic: <><path d="m3 9 9-5 9 5-9 5-9-5Z" /><path d="M7 11.2V16c2.8 2.4 7.2 2.4 10 0v-4.8M21 9v6" /></>,
   copy: <><rect x="8" y="8" width="13" height="13" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></>,
   plus: <><path d="M12 5v14M5 12h14" /></>,
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
@@ -39,6 +42,8 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
   const toast = useToast();
   const [activeSection, setActiveSection] = useState('overview');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const { containerRef, isOpen: mobileMenuOpen, toggle: toggleMobileMenu, close: closeMobileMenu } =
+    useMobileNavigation('(min-width: 761px)');
   const [maxUses, setMaxUses] = useState(1);
   const [expiresInDays, setExpiresInDays] = useState(7);
   const [invitationLoading, setInvitationLoading] = useState(false);
@@ -69,6 +74,7 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
   const navigate = (section) => {
     setActiveSection(section);
     setSidebarCollapsed(false);
+    closeMobileMenu();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -331,13 +337,31 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
   const navigation = [
     { id: 'overview', label: 'Overview', icon: 'overview' },
     { id: 'students', label: 'Students', icon: 'students' },
+    { id: 'academic', label: 'Academic management', icon: 'academic' },
     { id: 'invitations', label: 'Teacher invitations', icon: 'invitation' },
     { id: 'feed', label: 'School feed', icon: 'feed' }
   ];
 
   return (
-    <div className={`ea-dashboard${sidebarCollapsed ? ' ea-sidebar-collapsed' : ''}`}>
-      <aside className="ea-sidebar">
+    <div className={`ea-dashboard${sidebarCollapsed ? ' ea-sidebar-collapsed' : ''}${mobileMenuOpen ? ' ea-mobile-menu-open' : ''}`}>
+      <aside className="ea-sidebar" ref={containerRef}>
+        <div className="ea-mobile-header">
+          <div className="ea-mobile-header-brand">
+            <img src="/educore-logo-mark.png" alt="" />
+            <strong>EDU<span>CORE</span></strong>
+          </div>
+          <button
+            className="ea-mobile-menu-toggle"
+            type="button"
+            onClick={toggleMobileMenu}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="ea-navigation"
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          >
+            {mobileMenuOpen ? '×' : <Icon name="menu" size={20} />}
+          </button>
+        </div>
+
         <div className="ea-brand">
           <img src="/educore-logo-mark.png" alt="" />
           <div className="ea-brand-copy">
@@ -347,7 +371,7 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
         </div>
 
         <div className="ea-sidebar-caption">WORKSPACE</div>
-        <nav className="ea-navigation" aria-label="School administration">
+        <nav className="ea-navigation" id="ea-navigation" aria-label="School administration">
           {navigation.map(item => (
             <button
               type="button"
@@ -371,7 +395,7 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
               <span>School administrator</span>
             </div>
           </div>
-          <button type="button" className="ea-logout" onClick={onLogout}>
+          <button type="button" className="ea-logout" onClick={() => { closeMobileMenu(); onLogout(); }}>
             <Icon name="logout" size={18} />
             <span>Log out</span>
           </button>
@@ -441,6 +465,11 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
               <button type="button" className="ea-shortcut-card" onClick={() => navigate('invitations')}>
                 <span className="ea-shortcut-icon blue"><Icon name="invitation" size={21} /></span>
                 <span className="ea-shortcut-copy"><strong>Teacher invitations</strong><small>Generate a secure teacher code</small></span>
+                <Icon name="chevron" size={18} />
+              </button>
+              <button type="button" className="ea-shortcut-card" onClick={() => navigate('academic')}>
+                <span className="ea-shortcut-icon orange"><Icon name="academic" size={21} /></span>
+                <span className="ea-shortcut-copy"><strong>Academic management</strong><small>Set up sessions, classes and placements</small></span>
                 <Icon name="chevron" size={18} />
               </button>
               <button type="button" className="ea-shortcut-card" onClick={() => navigate('feed')}>
@@ -660,6 +689,9 @@ function SchoolAdminDashboard({ user, onLogout, onSessionExpired }) {
               <Feed user={user} onSessionExpired={onSessionExpired} />
             </div>
           </section>
+        )}
+        {activeSection === 'academic' && (
+          <AcademicManagement onSessionExpired={onSessionExpired} />
         )}
         <footer className="ea-footer"><span>EDUCORE</span><span>School administration workspace</span></footer>
       </main>

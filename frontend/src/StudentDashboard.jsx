@@ -2,15 +2,25 @@ import {
   ArrowDownRight,
   BookOpen,
   LogOut,
+  Menu,
   School,
   ShieldCheck,
   Sparkles,
+  X,
   UserRound
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import API_BASE_URL, { fetchWithTimeout } from './api';
 import Feed from './feed.jsx';
+import useMobileNavigation from './useMobileNavigation';
 import './studentDashboard.css';
 
 function StudentDashboard({ user, onLogout, onSessionExpired }) {
+  const { containerRef, isOpen: mobileMenuOpen, toggle: toggleMobileMenu, close: closeMobileMenu } =
+    useMobileNavigation('(min-width: 681px)');
+  const [academicSummary, setAcademicSummary] = useState(null);
+  const [academicStatus, setAcademicStatus] = useState('loading');
+  const [academicRetry, setAcademicRetry] = useState(0);
   const firstName = user.fullName?.trim()?.split(/\s+/)[0] || 'there';
   const initials = user.fullName
     ?.split(/\s+/)
@@ -20,20 +30,57 @@ function StudentDashboard({ user, onLogout, onSessionExpired }) {
     .join('') || 'S';
   const schoolName = user.schoolInfo?.schoolName || 'Your school community';
 
+  useEffect(() => {
+    let current = true;
+    const loadAcademicSummary = async () => {
+      setAcademicStatus('loading');
+      try {
+        const token = localStorage.getItem('educoreToken');
+        const response = await fetchWithTimeout(`${API_BASE_URL}/academic/me/records`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          onSessionExpired?.();
+          return;
+        }
+        if (!response.ok) throw new Error(data.message || 'Could not load your academic records.');
+        if (current) {
+          setAcademicSummary(data);
+          setAcademicStatus('ready');
+        }
+      } catch (error) {
+        if (current) setAcademicStatus(error.message || 'error');
+      }
+    };
+    void loadAcademicSummary();
+    return () => { current = false; };
+  }, [academicRetry, onSessionExpired]);
+
   return (
-    <main className="student-home">
-      <header className="student-header">
+    <main className={`student-home${mobileMenuOpen ? ' student-menu-open' : ''}`}>
+      <header className="student-header" ref={containerRef}>
         <a className="student-brand" href="#student-overview" aria-label="EDUCORE student dashboard">
           <img src="/educore-logo-mark.png" alt="" />
           <span>EDU<span>CORE</span></span>
           <small>STUDENT SPACE</small>
         </a>
-        <nav className="student-nav" aria-label="Student dashboard">
-          <a className="is-current" href="#student-overview">Overview</a>
-          <a href="#school-feed">School updates</a>
-          <a href="#student-account">My account</a>
+        <button
+          type="button"
+          className="student-menu-toggle"
+          onClick={toggleMobileMenu}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="student-navigation"
+          aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+        >
+          {mobileMenuOpen ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}
+        </button>
+        <nav className="student-nav" id="student-navigation" aria-label="Student dashboard">
+          <a className="is-current" href="#student-overview" onClick={closeMobileMenu}>Overview</a>
+          <a href="#school-feed" onClick={closeMobileMenu}>School updates</a>
+          <a href="#student-account" onClick={closeMobileMenu}>My account</a>
         </nav>
-        <button type="button" className="student-logout" onClick={onLogout}>
+        <button type="button" className="student-logout" onClick={() => { closeMobileMenu(); onLogout(); }}>
           <LogOut size={16} aria-hidden="true" />
           <span>Sign out</span>
         </button>
@@ -85,6 +132,28 @@ function StudentDashboard({ user, onLogout, onSessionExpired }) {
           </section>
 
           <aside className="student-side-column">
+            <section className="student-academic-card" aria-labelledby="student-academic-title">
+              <div className="student-section-heading">
+                <div>
+                  <span className="student-eyebrow">YOUR SCHOOL RECORD</span>
+                  <h2 id="student-academic-title">Academic placement</h2>
+                </div>
+              </div>
+              {academicStatus === 'loading' && <div className="student-academic-loading" role="status" aria-label="Loading academic records"><span /><span /><span /></div>}
+              {academicStatus === 'ready' && <>
+                <dl className="student-academic-details">
+                  <div><dt>Academic session</dt><dd>{academicSummary?.session?.name || 'No active session'}</dd></div>
+                  <div><dt>Current term</dt><dd>{academicSummary?.term?.name || 'No active term'}</dd></div>
+                  <div><dt>Class and arm</dt><dd>{academicSummary?.placement ? `${academicSummary.placement.academicClass?.name || 'Class'}${academicSummary.placement.arm?.name ? ` · ${academicSummary.placement.arm.name}` : ''}` : user.className || 'Not assigned yet'}</dd></div>
+                </dl>
+                {academicSummary?.history?.length > 0 && <div className="student-academic-history">
+                  <strong>Placement history</strong>
+                  <ul>{academicSummary.history.slice(0, 4).map(record => <li key={record._id}><span>{record.academicSession?.name || 'Session'} · {record.academicClass?.name || 'Class'}{record.arm?.name ? ` · ${record.arm.name}` : ''}</span><small>{record.isCurrent ? 'Current' : record.status}</small></li>)}</ul>
+                </div>}
+              </>}
+              {academicStatus !== 'loading' && academicStatus !== 'ready' && <div className="student-academic-error" role="alert"><p>{academicStatus}</p><button type="button" onClick={() => setAcademicRetry(value => value + 1)}>Try again</button></div>}
+            </section>
+
             <section className="student-account-card" id="student-account">
               <div className="student-section-heading">
                 <div>

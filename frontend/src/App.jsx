@@ -8,6 +8,7 @@ import TeacherDashboard from './TeacherDashboard';
 import StudentDashboard from './StudentDashboard';
 import API_BASE_URL, { fetchWithTimeout } from './api';
 import OwnerPortal from './OwnerPortal';
+import SessionRestoring from './SessionRestoring';
 import { Route, Routes } from 'react-router-dom';
 import './SchoolRegister.css';
 import './App.css';
@@ -148,16 +149,7 @@ function MainApp() {
   }, [clearSession, toast]);
 
   if (isRestoringSession) {
-    return (
-      <main className="app-session-loading" role="status">
-        <img
-          className="app-session-logo app-session-logo-mark"
-          src="/educore-logo-mark.png"
-          alt=""
-        />
-        Restoring your secure session...
-      </main>
-    );
+    return <SessionRestoring />;
   }
 
   if (!user && sessionRestoreError) {

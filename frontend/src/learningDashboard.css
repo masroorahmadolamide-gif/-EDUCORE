@@ -41,6 +41,14 @@
   text-decoration: none;
 }
 
+.learning-mobile-header {
+  display: none;
+}
+
+.learning-mobile-menu-toggle {
+  display: none;
+}
+
 .learning-brand > span:last-child > span {
   color: var(--learning-orange);
 }
@@ -656,7 +664,7 @@
   .learning-sidebar,
   .learning-sidebar-collapsed .learning-sidebar {
     position: relative;
-    z-index: 2;
+    z-index: 20;
     display: block;
     width: 100%;
     height: auto;
@@ -667,30 +675,102 @@
     box-shadow: 0 6px 20px rgba(31, 57, 78, .035);
   }
 
-  .learning-brand,
-  .learning-sidebar-collapsed .learning-brand {
+  .learning-mobile-header {
+    display: flex;
+    min-height: 42px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .learning-mobile-header .learning-brand,
+  .learning-sidebar-collapsed .learning-mobile-header .learning-brand {
     display: inline-flex;
+    min-width: 0;
     padding: 0;
     vertical-align: middle;
   }
 
-  .learning-brand > span:last-child,
-  .learning-sidebar-collapsed .learning-brand > span:last-child {
+  .learning-mobile-header .learning-brand > span:last-child,
+  .learning-sidebar-collapsed .learning-mobile-header .learning-brand > span:last-child {
     display: inline;
   }
 
+  .learning-sidebar > .learning-brand,
   .learning-school-badge,
   .learning-nav-label,
   .learning-sidebar-toggle {
     display: none;
   }
 
-  .learning-sidebar-bottom {
-    display: flex;
-    flex-direction: row;
-    gap: 7px;
-    margin-top: 7px;
-    padding-top: 7px;
+  .learning-mobile-menu-toggle {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    place-items: center;
+    border: 1px solid #e5edf1;
+    border-radius: 10px;
+    background: #fff;
+    color: #547183;
+    cursor: pointer;
+  }
+
+  .learning-mobile-menu-toggle:hover {
+    border-color: #d6e8f0;
+    background: #f5fafc;
+    color: #287c9e;
+  }
+
+  .learning-mobile-menu-open .learning-nav-label {
+    display: block;
+    margin: 12px 10px 0;
+  }
+
+  .learning-nav,
+  .learning-sidebar-collapsed .learning-nav {
+    display: none;
+    gap: 4px;
+    overflow: visible;
+    margin-top: 9px;
+    padding: 9px 0 0;
+    border-top: 1px solid #eef2f5;
+  }
+
+  .learning-mobile-menu-open .learning-nav,
+  .learning-mobile-menu-open .learning-sidebar-bottom {
+    display: grid;
+  }
+
+  .learning-nav a,
+  .learning-sidebar-collapsed .learning-nav a {
+    min-height: 42px;
+    justify-content: flex-start;
+    gap: 11px;
+    padding: 0 11px;
+    white-space: nowrap;
+  }
+
+  .learning-nav a:first-child::before {
+    top: 10px;
+    right: auto;
+    bottom: 10px;
+    left: 0;
+    width: 3px;
+    height: auto;
+  }
+
+  .learning-nav-text,
+  .learning-sidebar-collapsed .learning-nav-text {
+    display: inline;
+  }
+
+  .learning-sidebar-bottom,
+  .learning-sidebar-collapsed .learning-sidebar-bottom {
+    display: none;
+    gap: 4px;
+    margin-top: 8px;
+    padding-top: 8px;
     border-top: 1px solid #eef2f5;
   }
 
@@ -698,48 +778,15 @@
   .learning-sidebar-bottom button,
   .learning-sidebar-collapsed .learning-sidebar-bottom a,
   .learning-sidebar-collapsed .learning-sidebar-bottom button {
-    min-height: 32px;
-    justify-content: center;
-    gap: 6px;
-    padding: 0 9px;
-    font-size: 10px;
+    min-height: 40px;
+    justify-content: flex-start;
+    gap: 11px;
+    padding: 0 11px;
+    font-size: 11px;
     white-space: nowrap;
   }
 
   .learning-sidebar-collapsed .learning-sidebar-bottom .learning-nav-text {
-    display: inline;
-  }
-
-  .learning-nav,
-  .learning-sidebar-collapsed .learning-nav {
-    display: flex;
-    gap: 3px;
-    overflow-x: auto;
-    margin-top: 9px;
-    padding-bottom: 2px;
-    scrollbar-width: thin;
-  }
-
-  .learning-nav a,
-  .learning-sidebar-collapsed .learning-nav a {
-    min-height: 36px;
-    flex: 0 0 auto;
-    justify-content: center;
-    gap: 6px;
-    padding: 0 10px;
-    white-space: nowrap;
-  }
-
-  .learning-nav a:first-child::before {
-    top: auto;
-    right: 10px;
-    bottom: 0;
-    left: 10px;
-    width: auto;
-    height: 2px;
-  }
-
-  .learning-sidebar-collapsed .learning-nav-text {
     display: inline;
   }
 

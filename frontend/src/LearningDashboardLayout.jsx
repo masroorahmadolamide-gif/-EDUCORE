@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { Menu, X } from 'lucide-react';
 import Feed from './feed.jsx';
+import useMobileNavigation from './useMobileNavigation';
 import './learningDashboard.css';
 
 function LearningDashboardLayout({
@@ -11,6 +13,8 @@ function LearningDashboardLayout({
   children
 }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const { containerRef, isOpen: mobileMenuOpen, toggle: toggleMobileMenu, close: closeMobileMenu } =
+    useMobileNavigation('(min-width: 721px)');
   const schoolName = user.schoolInfo?.schoolName || 'Your school community';
   const initials = user.fullName
     ?.split(/\s+/)
@@ -20,8 +24,25 @@ function LearningDashboardLayout({
     .join('') || 'U';
 
   return (
-    <div className={`learning-dashboard${sidebarCollapsed ? ' learning-sidebar-collapsed' : ''}`}>
-      <aside className="learning-sidebar">
+    <div className={`learning-dashboard${sidebarCollapsed ? ' learning-sidebar-collapsed' : ''}${mobileMenuOpen ? ' learning-mobile-menu-open' : ''}`}>
+      <aside className="learning-sidebar" ref={containerRef}>
+        <div className="learning-mobile-header">
+          <a className="learning-brand" href="#overview" aria-label="EDUCORE dashboard">
+            <img className="learning-brand-mark" src="/educore-logo-mark.png" alt="" aria-hidden="true" />
+            <span>EDU<span>CORE</span></span>
+          </a>
+          <button
+            className="learning-mobile-menu-toggle"
+            type="button"
+            onClick={toggleMobileMenu}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="learning-navigation"
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          >
+            {mobileMenuOpen ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}
+          </button>
+        </div>
+
         <a className="learning-brand" href="#overview" aria-label="EDUCORE dashboard">
           <img
             className="learning-brand-mark"
@@ -56,9 +77,9 @@ function LearningDashboardLayout({
         </button>
 
         <p className="learning-nav-label">WORKSPACE</p>
-        <nav className="learning-nav" aria-label={`${role} dashboard`}>
+        <nav className="learning-nav" id="learning-navigation" aria-label={`${role} dashboard`}>
           {navigation.map(item => (
-            <a key={item.href} href={item.href} title={item.label}>
+            <a key={item.href} href={item.href} title={item.label} onClick={closeMobileMenu}>
               <span className="learning-nav-icon" aria-hidden="true">{item.icon}</span>
               <span className="learning-nav-text">{item.label}</span>
             </a>
@@ -66,11 +87,11 @@ function LearningDashboardLayout({
         </nav>
 
         <div className="learning-sidebar-bottom">
-          <a href="#settings">
+          <a href="#settings" onClick={closeMobileMenu}>
             <span className="learning-nav-icon" aria-hidden="true">⚙</span>
             <span className="learning-nav-text">Profile & settings</span>
           </a>
-          <button type="button" onClick={onLogout}>
+          <button type="button" onClick={() => { closeMobileMenu(); onLogout(); }}>
             <span className="learning-nav-icon" aria-hidden="true">↪</span>
             <span className="learning-nav-text">Sign out</span>
           </button>

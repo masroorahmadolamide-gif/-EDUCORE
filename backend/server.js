@@ -13,6 +13,16 @@ const connectDB = require('./config/db');
 const User = require('./models/user');
 const School = require('./models/School');
 const SchoolRegistrationLock = require('./models/SchoolRegistrationLock');
+const academicModels = [
+  require('./models/AcademicSession'),
+  require('./models/AcademicTerm'),
+  require('./models/AcademicClass'),
+  require('./models/ClassArm'),
+  require('./models/AcademicSubject'),
+  require('./models/AcademicClassSubject'),
+  require('./models/TeacherAssignment'),
+  require('./models/StudentAcademicPlacement')
+];
 const bcrypt = require('bcryptjs');
 
 const safeErrorCode = error => (
@@ -52,11 +62,17 @@ const initializeSchoolRegistrationLock = async () => {
   await SchoolRegistrationLock.init();
 };
 
+const initializeAcademicIndexes = async () => {
+  await Promise.all(academicModels.map(model => model.createIndexes()));
+};
+
 const startServer = async () => {
   startupStage = 'MongoDB connection';
   await connectDB();
   startupStage = 'school registration lock initialization';
   await initializeSchoolRegistrationLock();
+  startupStage = 'academic management index initialization';
+  await initializeAcademicIndexes();
   startupStage = 'school status migration';
   await Promise.all([
     School.collection.updateMany(

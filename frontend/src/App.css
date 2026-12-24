@@ -1,15 +1,25 @@
 .app-session-loading {
+  --session-skeleton-base: #e9eef2;
+  --session-skeleton-highlight: #f8fafb;
   min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 24px;
+  padding: 0;
+  overflow: hidden;
   color: #475569;
-  background: #f6f9fc;
-  font: 500 15px/1.5 system-ui, sans-serif;
-  text-align: center;
+  background:
+    radial-gradient(ellipse at 91% 0%, rgba(216, 241, 250, .42), transparent 31%),
+    #f5f8fa;
+}
+
+.session-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .app-session-logo {
@@ -19,6 +29,160 @@
   margin: 0 auto 4px;
   border-radius: 8px;
   object-fit: contain;
+}
+
+.session-skeleton-shell {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.session-skeleton-sidebar {
+  display: flex;
+  flex: 0 0 258px;
+  flex-direction: column;
+  min-height: 100vh;
+  padding: 27px 17px;
+  border-right: 1px solid #e8edf1;
+  background: rgba(255, 255, 255, .94);
+}
+
+.session-skeleton-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 48px;
+  padding: 0 9px;
+  margin-bottom: 43px;
+}
+
+.session-skeleton-mark,
+.session-skeleton-avatar,
+.session-skeleton-stat-icon,
+.session-skeleton-content-block,
+.session-skeleton-line {
+  position: relative;
+  overflow: hidden;
+  background: var(--session-skeleton-base);
+}
+
+.session-skeleton-mark,
+.session-skeleton-avatar,
+.session-skeleton-stat-icon,
+.session-skeleton-content-block {
+  flex: 0 0 auto;
+}
+
+.session-skeleton-mark {
+  width: 39px;
+  height: 39px;
+  border-radius: 10px;
+}
+
+.session-skeleton-brand-copy,
+.session-skeleton-nav {
+  display: grid;
+  gap: 8px;
+}
+
+.session-skeleton-brand-name { width: 92px; height: 13px; }
+.session-skeleton-brand-caption { width: 72px; height: 6px; }
+.session-skeleton-nav { gap: 9px; }
+.session-skeleton-nav .session-skeleton-line { height: 40px; border-radius: 8px; }
+.session-skeleton-nav .session-skeleton-line:nth-child(1) { width: 100%; }
+.session-skeleton-nav .session-skeleton-line:nth-child(2) { width: 91%; }
+.session-skeleton-nav .session-skeleton-line:nth-child(3) { width: 96%; }
+.session-skeleton-nav .session-skeleton-line:nth-child(4) { width: 86%; }
+.session-skeleton-nav .session-skeleton-line:nth-child(5) { width: 93%; }
+
+.session-skeleton-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.session-skeleton-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  min-height: 76px;
+  padding: 0 clamp(23px, 3.3vw, 52px);
+  border-bottom: 1px solid #e8edf1;
+}
+
+.session-skeleton-topbar-copy { width: 124px; height: 12px; }
+.session-skeleton-avatar { width: 36px; height: 36px; border-radius: 10px; }
+.session-skeleton-mobile-nav { display: none; }
+
+.session-skeleton-dashboard {
+  width: min(100%, 1260px);
+  padding: 34px clamp(23px, 3.3vw, 52px) 40px;
+  margin: 0 auto;
+}
+
+.session-skeleton-welcome-heading { display: grid; justify-items: start; gap: 10px; margin-bottom: 25px; }
+.session-skeleton-eyebrow { width: 124px; height: 8px; }
+.session-skeleton-heading { width: min(350px, 70vw); height: 30px; }
+.session-skeleton-subheading { width: min(270px, 62vw); height: 11px; }
+.session-skeleton-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.session-skeleton-stat-card { display: grid; grid-template-columns: 40px 1fr; align-content: center; gap: 8px 11px; min-height: 96px; padding: 15px; border: 1px solid #e8edf1; border-radius: 10px; background: #fff; }
+.session-skeleton-stat-icon { grid-row: span 2; width: 38px; height: 38px; border-radius: 10px; }
+.session-skeleton-stat-label { width: min(95px, 100%); height: 8px; align-self: end; }
+.session-skeleton-stat-value { width: min(130px, 100%); height: 14px; }
+.session-skeleton-main-card { display: grid; gap: 12px; padding: 24px; border: 1px solid #e8edf1; border-radius: 11px; background: #fff; }
+.session-skeleton-card-title { width: min(210px, 70%); height: 15px; margin-bottom: 2px; }
+.session-skeleton-card-intro { width: min(320px, 78%); height: 9px; }
+.session-skeleton-content-block { width: 100%; height: 208px; margin-top: 8px; border-radius: 8px; }
+.session-skeleton-card-footer { width: 42%; height: 9px; }
+
+.session-skeleton-line::after,
+.session-skeleton-mark::after,
+.session-skeleton-avatar::after,
+.session-skeleton-stat-icon::after,
+.session-skeleton-content-block::after {
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--session-skeleton-highlight), transparent);
+  animation: session-skeleton-shimmer 1.5s ease-in-out infinite;
+  content: "";
+}
+
+@keyframes session-skeleton-shimmer {
+  100% { transform: translateX(100%); }
+}
+
+@media (max-width: 760px) {
+  .session-skeleton-shell { display: block; }
+  .session-skeleton-sidebar { display: none; }
+  .session-skeleton-topbar { justify-content: space-between; min-height: 62px; padding: 0 15px; background: rgba(255, 255, 255, .95); }
+  .session-skeleton-topbar::before { width: 150px; height: 29px; border-radius: 7px; background: linear-gradient(90deg, var(--session-skeleton-base) 0 29px, transparent 29px 38px, var(--session-skeleton-base) 38px 150px); content: ""; }
+  .session-skeleton-topbar-copy { display: none; }
+  .session-skeleton-avatar { width: 27px; height: 24px; border-radius: 5px; }
+  .session-skeleton-mobile-nav { display: flex; gap: 7px; padding: 9px 15px 0; }
+  .session-skeleton-mobile-nav span { width: 72px; height: 24px; border-radius: 7px; background: var(--session-skeleton-base); }
+  .session-skeleton-mobile-nav span:nth-child(2) { width: 88px; }
+  .session-skeleton-mobile-nav span:nth-child(3) { width: 68px; }
+  .session-skeleton-dashboard { padding: 25px 15px 30px; }
+  .session-skeleton-welcome-heading { margin-bottom: 19px; }
+  .session-skeleton-heading { height: 25px; }
+  .session-skeleton-stat-grid { grid-template-columns: 1fr; gap: 9px; }
+  .session-skeleton-stat-card { min-height: 70px; }
+  .session-skeleton-main-card { padding: 17px; }
+  .session-skeleton-content-block { height: 180px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-skeleton-line::after,
+  .session-skeleton-mark::after,
+  .session-skeleton-avatar::after,
+  .session-skeleton-stat-icon::after,
+  .session-skeleton-content-block::after {
+    animation: none;
+    transform: none;
+    opacity: .45;
+  }
 }
 
 .app-session-error {
