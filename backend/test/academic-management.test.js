@@ -573,6 +573,81 @@ test('student academic endpoint rejects non-student roles', async () => {
   assert.equal(response.statusCode, 403);
 });
 
+test('student academic records include only their school class subjects and assigned teachers', async t => {
+  const school = new mongoose.Types.ObjectId();
+  const studentId = new mongoose.Types.ObjectId();
+  const sessionId = new mongoose.Types.ObjectId();
+  const classId = new mongoose.Types.ObjectId();
+  const subjectId = new mongoose.Types.ObjectId();
+  const teacherId = new mongoose.Types.ObjectId();
+  const classTeacherId = new mongoose.Types.ObjectId();
+  const session = { _id: sessionId, name: '2026/2027', isActive: true };
+  const term = { _id: new mongoose.Types.ObjectId(), name: 'Term 1', isActive: true };
+  const academicClass = { _id: classId, name: 'Year 1', level: 'Primary' };
+  const subject = { _id: subjectId, name: 'Mathematics', code: 'MATH' };
+  const teacher = { _id: teacherId, fullName: 'Taylor Teacher', teacherId: 'T-101' };
+  const classTeacher = { _id: classTeacherId, fullName: 'Morgan Teacher', teacherId: 'T-102' };
+  const placement = {
+    _id: new mongoose.Types.ObjectId(),
+    academicSession: session,
+    academicClass,
+    arm: { _id: new mongoose.Types.ObjectId(), name: 'A', academicClass: classId },
+    isCurrent: true
+  };
+  const query = records => ({
+    populate() { return this; },
+    sort() { return this; },
+    lean: async () => records
+  });
+  t.mock.method(AcademicSession, 'findOne', filter => {
+    assert.equal(String(filter.school), String(school));
+    assert.equal(filter.isActive, true);
+    return { lean: async () => session };
+  });
+  t.mock.method(AcademicTerm, 'findOne', filter => {
+    assert.equal(String(filter.school), String(school));
+    assert.equal(String(filter.academicSession), String(sessionId));
+    assert.equal(filter.isActive, true);
+    return { lean: async () => term };
+  });
+  t.mock.method(StudentAcademicPlacement, 'find', filter => {
+    assert.equal(String(filter.school), String(school));
+    assert.equal(String(filter.student), String(studentId));
+    return query([placement]);
+  });
+  t.mock.method(AcademicClassSubject, 'find', filter => {
+    assert.equal(String(filter.school), String(school));
+    assert.equal(String(filter.academicClass), String(classId));
+    assert.equal(filter.isActive, true);
+    return query([{ _id: new mongoose.Types.ObjectId(), subject }]);
+  });
+  t.mock.method(TeacherAssignment, 'find', filter => {
+    assert.equal(String(filter.school), String(school));
+    assert.equal(String(filter.academicSession), String(sessionId));
+    assert.equal(String(filter.academicClass), String(classId));
+    assert.equal(filter.isActive, true);
+    return query([
+      { _id: new mongoose.Types.ObjectId(), subject, teacher },
+      { _id: new mongoose.Types.ObjectId(), subject: null, teacher: classTeacher }
+    ]);
+  });
+  const response = makeResponse();
+
+  await academicController.studentAcademicRecords({
+    user: { _id: studentId, role: 'student', school }
+  }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.session.name, '2026/2027');
+  assert.equal(response.body.term.name, 'Term 1');
+  assert.equal(response.body.placement.academicClass.name, 'Year 1');
+  assert.equal(response.body.placement.arm.name, 'A');
+  assert.equal(response.body.subjects.length, 1);
+  assert.equal(response.body.subjects[0].name, 'Mathematics');
+  assert.equal(response.body.subjects[0].teachers[0].fullName, 'Taylor Teacher');
+  assert.equal(response.body.classTeachers[0].fullName, 'Morgan Teacher');
+});
+
 test('school admin middleware denies non-admins and accounts without a school', () => {
   const teacherResponse = makeResponse();
   let teacherPassed = false;

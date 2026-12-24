@@ -876,19 +876,61 @@ const studentAcademicRecords = async (req, res) => {
     })
       .populate({ path: 'academicSession', select: 'name startDate endDate isActive', match: { school } })
       .populate({ path: 'academicClass', select: 'name level', match: { school } })
-      .populate({ path: 'arm', select: 'name', match: { school } })
+      .populate({ path: 'arm', select: 'name academicClass', match: { school } })
       .sort({ startedAt: -1, _id: -1 })
       .lean();
     const history = placements.filter(item => item.academicSession && item.academicClass);
     const placement = session
       ? history.find(item => String(item.academicSession._id) === String(session._id) && item.isCurrent) || null
       : null;
+    if (placement?.arm && String(placement.arm.academicClass) !== String(placement.academicClass._id)) {
+      placement.arm = null;
+    }
+
+    let subjects = [];
+    let classTeachers = [];
+    if (session && placement) {
+      const academicClass = placement.academicClass._id;
+      const [classSubjectLinks, teacherAssignments] = await Promise.all([
+        AcademicClassSubject.find({ school, academicClass, isActive: true })
+          .populate({ path: 'subject', select: 'name code isActive', match: { school, isActive: true } })
+          .sort({ createdAt: 1, _id: 1 })
+          .lean(),
+        TeacherAssignment.find({
+          school,
+          academicSession: session._id,
+          academicClass,
+          isActive: true
+        })
+          .populate({
+            path: 'teacher',
+            select: 'fullName teacherId',
+            match: { school, role: 'teacher', isActive: { $ne: false } }
+          })
+          .populate({ path: 'subject', select: 'name code isActive', match: { school, isActive: true } })
+          .lean()
+      ]);
+      const assignments = teacherAssignments.filter(item => item.teacher);
+      classTeachers = assignments.filter(item => !item.subject).map(item => item.teacher);
+      subjects = classSubjectLinks
+        .filter(item => item.subject)
+        .map(item => ({
+          ...item.subject,
+          teachers: assignments
+            .filter(assignment => (
+              assignment.subject && String(assignment.subject._id) === String(item.subject._id)
+            ))
+            .map(assignment => assignment.teacher)
+        }));
+    }
     return res.json({
       success: true,
       session,
       term,
       placement,
-      history
+      history,
+      subjects,
+      classTeachers
     });
   } catch (error) {
     console.error('Student academic summary could not be loaded.');

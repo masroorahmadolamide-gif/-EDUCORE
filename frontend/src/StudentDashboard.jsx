@@ -1,13 +1,16 @@
 import {
   ArrowDownRight,
   BookOpen,
+  CalendarDays,
+  GraduationCap,
   LogOut,
   Menu,
   School,
   ShieldCheck,
   Sparkles,
-  X,
-  UserRound
+  UserRound,
+  UsersRound,
+  X
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import API_BASE_URL, { fetchWithTimeout } from './api';
@@ -49,13 +52,20 @@ function StudentDashboard({ user, onLogout, onSessionExpired }) {
           setAcademicSummary(data);
           setAcademicStatus('ready');
         }
-      } catch (error) {
-        if (current) setAcademicStatus(error.message || 'error');
+      } catch {
+        if (current) setAcademicStatus('error');
       }
     };
     void loadAcademicSummary();
     return () => { current = false; };
   }, [academicRetry, onSessionExpired]);
+
+  const currentPlacement = academicSummary?.placement;
+  const currentClassName = currentPlacement?.academicClass?.name || 'Not placed yet';
+  const currentArmName = currentPlacement?.arm?.name || 'No arm assigned';
+  const currentClassSummary = currentPlacement
+    ? `${currentClassName}${currentPlacement.arm?.name ? ` · ${currentPlacement.arm.name}` : ''}`
+    : 'Awaiting placement';
 
   return (
     <main className={`student-home${mobileMenuOpen ? ' student-menu-open' : ''}`}>
@@ -115,7 +125,7 @@ function StudentDashboard({ user, onLogout, onSessionExpired }) {
           </article>
           <article className="student-summary-card">
             <span className="student-summary-icon student-summary-icon-green"><BookOpen size={19} /></span>
-            <div><small>CLASS</small><strong>{user.className || 'Ask your school'}</strong><span>Your current class</span></div>
+            <div><small>CLASS</small><strong>{currentClassSummary}</strong><span>Your current academic placement</span></div>
           </article>
         </section>
 
@@ -132,28 +142,6 @@ function StudentDashboard({ user, onLogout, onSessionExpired }) {
           </section>
 
           <aside className="student-side-column">
-            <section className="student-academic-card" aria-labelledby="student-academic-title">
-              <div className="student-section-heading">
-                <div>
-                  <span className="student-eyebrow">YOUR SCHOOL RECORD</span>
-                  <h2 id="student-academic-title">Academic placement</h2>
-                </div>
-              </div>
-              {academicStatus === 'loading' && <div className="student-academic-loading" role="status" aria-label="Loading academic records"><span /><span /><span /></div>}
-              {academicStatus === 'ready' && <>
-                <dl className="student-academic-details">
-                  <div><dt>Academic session</dt><dd>{academicSummary?.session?.name || 'No active session'}</dd></div>
-                  <div><dt>Current term</dt><dd>{academicSummary?.term?.name || 'No active term'}</dd></div>
-                  <div><dt>Class and arm</dt><dd>{academicSummary?.placement ? `${academicSummary.placement.academicClass?.name || 'Class'}${academicSummary.placement.arm?.name ? ` · ${academicSummary.placement.arm.name}` : ''}` : user.className || 'Not assigned yet'}</dd></div>
-                </dl>
-                {academicSummary?.history?.length > 0 && <div className="student-academic-history">
-                  <strong>Placement history</strong>
-                  <ul>{academicSummary.history.slice(0, 4).map(record => <li key={record._id}><span>{record.academicSession?.name || 'Session'} · {record.academicClass?.name || 'Class'}{record.arm?.name ? ` · ${record.arm.name}` : ''}</span><small>{record.isCurrent ? 'Current' : record.status}</small></li>)}</ul>
-                </div>}
-              </>}
-              {academicStatus !== 'loading' && academicStatus !== 'ready' && <div className="student-academic-error" role="alert"><p>{academicStatus}</p><button type="button" onClick={() => setAcademicRetry(value => value + 1)}>Try again</button></div>}
-            </section>
-
             <section className="student-account-card" id="student-account">
               <div className="student-section-heading">
                 <div>
@@ -173,7 +161,7 @@ function StudentDashboard({ user, onLogout, onSessionExpired }) {
                 <div><dt>Email</dt><dd>{user.email || 'No email on account'}</dd></div>
                 <div><dt>Student ID</dt><dd>{user.studentId || 'Not assigned'}</dd></div>
                 <div><dt>School</dt><dd>{schoolName}</dd></div>
-                <div><dt>Class</dt><dd>{user.className || 'Ask your school administrator'}</dd></div>
+                <div><dt>Current class</dt><dd>{currentClassSummary}</dd></div>
               </dl>
             </section>
 
@@ -183,6 +171,53 @@ function StudentDashboard({ user, onLogout, onSessionExpired }) {
             </section>
           </aside>
         </div>
+
+        <section className="student-academic-card" aria-labelledby="student-academic-title">
+          <div className="student-academic-heading">
+            <span className="student-academic-heading-icon"><GraduationCap size={21} aria-hidden="true" /></span>
+            <div>
+              <span className="student-eyebrow">YOUR SCHOOL RECORD</span>
+              <h2 id="student-academic-title">Academic information</h2>
+              <p>Your current session, class placement and learning subjects.</p>
+            </div>
+          </div>
+
+          {academicStatus === 'loading' && <div className="student-academic-loading" role="status" aria-label="Loading academic information"><span /><span /><span /><span /></div>}
+
+          {academicStatus === 'ready' && <>
+            <div className="student-academic-details">
+              <article><span><CalendarDays size={16} aria-hidden="true" /> Academic session</span><strong>{academicSummary?.session?.name || 'Not set up yet'}</strong></article>
+              <article><span><CalendarDays size={16} aria-hidden="true" /> Current term</span><strong>{academicSummary?.term?.name || 'Not set up yet'}</strong></article>
+              <article><span><GraduationCap size={16} aria-hidden="true" /> Class</span><strong>{currentClassName}</strong></article>
+              <article><span><UsersRound size={16} aria-hidden="true" /> Arm</span><strong>{currentArmName}</strong></article>
+            </div>
+
+            {!academicSummary?.session && <div className="student-academic-empty"><strong>Your school has not set up an active academic session yet.</strong><p>Your school administrator can add the current session and term in Academic Management.</p></div>}
+            {academicSummary?.session && !currentPlacement && <div className="student-academic-empty"><strong>You have not been placed in a class for this session.</strong><p>Your school administrator can assign your class and arm. Your earlier school records are not affected.</p></div>}
+
+            {currentPlacement && <div className="student-academic-subjects">
+              <div className="student-academic-subject-heading"><div><span className="student-eyebrow">YOUR LEARNING</span><h3>Subjects and teachers</h3></div><span>{academicSummary?.subjects?.length || 0} {(academicSummary?.subjects?.length || 0) === 1 ? 'subject' : 'subjects'}</span></div>
+              {!academicSummary?.subjects?.length
+                ? <div className="student-academic-empty"><strong>Your subjects have not been added yet.</strong><p>Your school administrator can connect subjects to your class in Academic Management.</p></div>
+                : <div className="student-academic-subject-grid">{academicSummary.subjects.map(subject => <article className="student-academic-subject" key={subject._id}>
+                  <span className="student-academic-subject-icon"><BookOpen size={18} aria-hidden="true" /></span>
+                  <div><strong>{subject.name}</strong><small>{subject.code}</small>
+                    {subject.teachers?.length
+                      ? <ul>{subject.teachers.map(teacher => <li key={teacher._id}><span>Teacher</span><strong>{teacher.fullName}</strong></li>)}</ul>
+                      : <p>Teacher not assigned yet</p>}
+                  </div>
+                </article>)}</div>}
+              {!!academicSummary?.classTeachers?.length && <div className="student-academic-class-teachers"><strong>Class teacher</strong>{academicSummary.classTeachers.map(teacher => <span key={teacher._id}>{teacher.fullName}</span>)}</div>}
+            </div>}
+
+            {academicSummary?.history?.length > 0 && <div className="student-academic-history">
+              <strong>Placement history</strong>
+              <ul>{academicSummary.history.slice(0, 4).map(record => <li key={record._id}><span>{record.academicSession?.name || 'Session'} · {record.academicClass?.name || 'Class'}{record.arm?.name ? ` · ${record.arm.name}` : ''}</span><small>{record.isCurrent ? 'Current' : record.status}</small></li>)}</ul>
+            </div>}
+          </>}
+
+          {academicStatus === 'error' && <div className="student-academic-error" role="alert"><p>We couldn’t load your academic information right now. Please try again.</p><button type="button" onClick={() => setAcademicRetry(value => value + 1)}>Try again</button></div>}
+        </section>
 
         <footer className="student-footer">EDUCORE <span>·</span> A brighter school community</footer>
       </div>
